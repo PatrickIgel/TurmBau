@@ -20,6 +20,11 @@ Game.Input = {
         e.preventDefault();
         this.triggerAction();
       }
+      if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
+        if (Game.Entities.placeClick()) {
+          e.preventDefault();
+        }
+      }
       if (e.key === 'Escape') {
         Game.HUD.closeHelperModal();
       }
@@ -44,6 +49,11 @@ Game.Input = {
     document.getElementById('actBtn').addEventListener('pointerdown', e => {
       e.preventDefault();
       this.triggerAction();
+    });
+
+    document.getElementById('placeBtn').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      Game.Entities.placeClick();
     });
 
     document.getElementById('toolMove').onclick = () => Game.World.setTool('MOVE');

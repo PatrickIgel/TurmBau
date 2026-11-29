@@ -21,13 +21,20 @@ Game.Config = {
     MINER: 'Steinbruch',
     MASON: 'Steinmetz',
     CARRIER_MASON: 'Träger zum Steinmetz',
-    CARRIER_TOWER: 'Träger zur Baugruppe'
+    CARRIER_TOWER: 'Träger zur Baugruppe',
+    BUILDER: 'Bauarbeiter'
   },
   MASON_GRID: {
     C_MIN: 9,
     C_MAX: 11,
     R_MIN: 9,
     R_MAX: 12
+  },
+  TOWER: {
+    TX: 815,
+    TY: 175,
+    BS: 26,
+    BH: 13
   },
   TILES: {
     GRASS: 0,

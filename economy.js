@@ -7,32 +7,36 @@ Game.Economy = {
     return TIERS[idx];
   },
 
-  placeBlocks(count, wx, wy) {
-    if (count <= 0) return;
+  placeBlockAt(idx, wx, wy) {
     const s = Game.State.data;
-    const tier = this.getTier();
-    let earned = 0;
+    if (idx < 0 || idx >= Game.Config.BLOCKS_PER_FLOOR || s.tower.grid[idx]) return false;
 
-    for (let i = 0; i < count; i++) {
-      const idx = s.tower.grid.findIndex(v => !v);
-      if (idx !== -1) {
-        s.tower.grid[idx] = true;
-        s.placedInFloor++;
-        earned += Math.max(1, Math.round(tier.val * (1 + s.upgrades.crane.lvl * 0.25)));
-        if (s.placedInFloor >= Game.Config.BLOCKS_PER_FLOOR) {
-          s.floor++;
-          s.placedInFloor = 0;
-          s.tower.grid.fill(false);
-          Game.Audio.beep(660, 0.2, 'sine');
-          Game.Storage.save();
-        }
-      }
+    const tier = this.getTier();
+    s.tower.grid[idx] = true;
+    s.placedInFloor++;
+    const earned = Math.max(1, Math.round(tier.val * (1 + s.upgrades.crane.lvl * 0.25)));
+
+    if (s.placedInFloor >= Game.Config.BLOCKS_PER_FLOOR) {
+      s.floor++;
+      s.placedInFloor = 0;
+      s.tower.grid.fill(false);
+      Game.Audio.beep(660, 0.2, 'sine');
+      Game.Storage.save();
     }
 
     s.money += earned;
-    Game.Entities.spawnDust(wx + 30, wy, 20, tier.top);
-    s.popups.push({ wx: wx + 30, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
+    Game.Entities.spawnDust(wx, wy, 20, tier.top);
+    s.popups.push({ wx, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
     Game.Audio.beep(520, 0.06);
+    return true;
+  },
+
+  placeBlocks(count, wx, wy) {
+    for (let i = 0; i < count; i++) {
+      const idx = Game.State.data.tower.grid.findIndex(v => !v);
+      if (idx === -1) break;
+      this.placeBlockAt(idx, wx, wy);
+    }
   },
 
   buyUpgrade(key) {
@@ -68,6 +72,7 @@ Game.Economy = {
       carry: 0,
       carryType: null,
       task: 'IDLE',
+      targetIdx: -1,
       route: [],
       step: 0,
       rolling: false,
@@ -75,7 +80,8 @@ Game.Economy = {
         speed: { lvl: 1, cost: 8,  mult: 1.55 },
         carry: { lvl: 1, cost: 12, mult: 1.75 },
         mine:  { lvl: 1, cost: 10, mult: 1.6 },
-        mason: { lvl: 1, cost: 10, mult: 1.6 }
+        mason: { lvl: 1, cost: 10, mult: 1.6 },
+        build: { lvl: 1, cost: 10, mult: 1.6 }
       }
     };
 
@@ -92,12 +98,15 @@ Game.Economy = {
     const w = s.workers.find(item => item.id === helperId);
     if (!w || w.role === newRole) return false;
 
-    // Vorhandene getragene Steine sicher ins jeweilige Lager zuruecklegen
     if (w.carry > 0) {
       if (w.carryType === 'RAW') {
         s.quarry.rawStored = Math.min(s.quarry.max, s.quarry.rawStored + w.carry);
       } else if (w.carryType === 'CUT') {
-        s.mason.cutStored = Math.min(s.mason.max, s.mason.cutStored + w.carry);
+        if (w.role === 'BUILDER') {
+          s.tower.staged = Math.min(s.tower.maxStaged, s.tower.staged + w.carry);
+        } else {
+          s.mason.cutStored = Math.min(s.mason.max, s.mason.cutStored + w.carry);
+        }
       }
       w.carry = 0;
       w.carryType = null;
@@ -106,6 +115,7 @@ Game.Economy = {
     w.role = newRole;
     w.prog = 0;
     w.task = 'IDLE';
+    w.targetIdx = -1;
     w.route = [];
     w.step = 0;
     w.rolling = false;
@@ -122,6 +132,9 @@ Game.Economy = {
     } else if (newRole === 'CARRIER_TOWER') {
       w.wx = 495;
       w.wy = 285;
+    } else if (newRole === 'BUILDER') {
+      w.wx = 780;
+      w.wy = 280;
     }
 
     Game.Audio.beep(480, 0.06);

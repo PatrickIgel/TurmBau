@@ -46,14 +46,25 @@ Game.Storage = {
       s.nextHelperId = Number(saved.nextHelperId) || 1;
       if (saved.quarry) Object.assign(s.quarry, saved.quarry);
       if (saved.mason) Object.assign(s.mason, saved.mason);
-      if (saved.tower && Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
-        s.tower.grid = saved.tower.grid;
+      if (saved.tower) {
+        if (Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
+          s.tower.grid = saved.tower.grid;
+        }
+        s.tower.staged = Number(saved.tower.staged) || 0;
+        s.tower.maxStaged = Number(saved.tower.maxStaged) || 25;
       }
       if (Array.isArray(saved.grid) && saved.grid.length === Game.Config.ROWS && saved.grid[0].length === Game.Config.COLS) {
         s.grid = saved.grid;
       }
       if (saved.player) Object.assign(s.player, saved.player);
-      if (Array.isArray(saved.workers)) s.workers = saved.workers;
+      if (Array.isArray(saved.workers)) {
+        s.workers = saved.workers.map(w => {
+          if (w.stats && !w.stats.build) {
+            w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
+          }
+          return w;
+        });
+      }
       if (saved.upgrades) {
         for (const k of Object.keys(s.upgrades)) {
           if (saved.upgrades[k]) {

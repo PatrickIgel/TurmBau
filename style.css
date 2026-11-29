@@ -107,18 +107,18 @@ canvas {
 
 /* Modal Styles */
 .modal-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.58);
+  background: rgba(0, 0, 0, 0.62);
   pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 20;
+  z-index: 50;
 }
 
 .modal-backdrop.hidden {
-  display: none;
+  display: none !important;
 }
 
 .modal-box {
@@ -366,6 +366,8 @@ canvas {
   align-items: center;
   justify-content: center;
   touch-action: none;
+  text-align: center;
+  line-height: 1.1;
 }
 
 .ctrl-btn.red {
@@ -378,7 +380,24 @@ canvas {
   height: 72px;
 }
 
-.ctrl-btn:active,
+.ctrl-btn.blue {
+  background: #0288d1;
+  width: 76px;
+  height: 76px;
+  font-size: 10px;
+}
+
+.ctrl-btn.blue.ready {
+  background: #ff9800;
+  color: #111;
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ctrl-btn:not(:disabled):active,
 .ctrl-btn.pressed {
   transform: translateY(3px);
   box-shadow: 0 2px 0 #111;
@@ -391,7 +410,7 @@ canvas {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: center;
-  max-width: 58%;
+  max-width: 52%;
 }
 
 .upg-btn {

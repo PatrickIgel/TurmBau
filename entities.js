@@ -28,6 +28,25 @@ Game.Entities = {
     }
   },
 
+  placeClick() {
+    const s = Game.State.data;
+    const p = s.player;
+    if (p.carry <= 0 || p.carryType !== 'CUT') return false;
+
+    const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
+    if (!slot) return false;
+
+    const { TX, TY, BS } = Game.Config.TOWER;
+    const wx = TX + slot.gx * BS + BS / 2;
+    const wy = TY + slot.gz * BS + BS / 2;
+    if (Game.Economy.placeBlockAt(slot.idx, wx, wy)) {
+      p.carry--;
+      if (p.carry === 0) p.carryType = null;
+      return true;
+    }
+    return false;
+  },
+
   spawnDust(wx, wy, wz, color) {
     const particles = Game.State.data.particles;
     for (let i = 0; i < 4; i++) {
@@ -47,6 +66,7 @@ Game.Entities = {
     const p = s.player;
     const q = s.quarry;
     const m = s.mason;
+    const t = s.tower;
     let dx = 0;
     let dy = 0;
 
@@ -122,11 +142,15 @@ Game.Entities = {
       }
     }
 
-    // 3. Turm: Fertige Bausteine einbauen
-    if (p.wx > 745 && p.carry > 0 && p.carryType === 'CUT') {
-      Game.Economy.placeBlocks(p.carry, p.wx, p.wy);
-      p.carry = 0;
-      p.carryType = null;
+    // 3. Ablage vor der Baugruppe: Fertige Bausteine aufnehmen (falls Helfer sie gebracht haben)
+    if (p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {
+      if (p.carryType === null || p.carryType === 'CUT') {
+        while (p.carry < maxCarry && t.staged > 0) {
+          t.staged--;
+          p.carry++;
+          p.carryType = 'CUT';
+        }
+      }
     }
   },
 
@@ -134,12 +158,15 @@ Game.Entities = {
     const s = Game.State.data;
     const q = s.quarry;
     const m = s.mason;
+    const t = s.tower;
+    const { TX, TY, BS } = Game.Config.TOWER;
 
     for (const w of s.workers) {
       const wSpd = 145 + (w.stats.speed.lvl - 1) * 26;
       const wCarryCap = w.stats.carry.lvl;
       const wMineLvl = w.stats.mine.lvl;
       const wMasonLvl = w.stats.mason.lvl;
+      const wBuildLvl = w.stats.build ? w.stats.build.lvl : 1;
 
       if (w.role === 'MINER') {
         if (q.rawStored < q.max) {
@@ -214,14 +241,14 @@ Game.Entities = {
         }
       } else if (w.role === 'CARRIER_TOWER') {
         if (!w.task || w.task === 'IDLE') {
-          if (m.cutStored > 0) {
-            const take = Math.min(wCarryCap, m.cutStored);
+          if (m.cutStored > 0 && t.staged < t.maxStaged) {
+            const take = Math.min(wCarryCap, m.cutStored, t.maxStaged - t.staged);
             m.cutStored -= take;
             w.carry = take;
             w.carryType = 'CUT';
             w.route = Game.Pathfinding.findRoute(11, 12, 11, 21);
             w.step = 0;
-            w.task = 'CUT_TO_TOWER';
+            w.task = 'CUT_TO_STAGED';
             w.rolling = false;
             w.dir = 1;
           }
@@ -239,8 +266,8 @@ Game.Entities = {
           if (d < 8) {
             w.step++;
             if (w.step >= w.route.length) {
-              if (w.task === 'CUT_TO_TOWER') {
-                Game.Economy.placeBlocks(w.carry, w.wx, w.wy);
+              if (w.task === 'CUT_TO_STAGED') {
+                t.staged = Math.min(t.maxStaged, t.staged + w.carry);
                 w.carry = 0;
                 w.carryType = null;
                 w.route = Game.Pathfinding.findRoute(11, 21, 11, 12);
@@ -259,6 +286,88 @@ Game.Entities = {
           } else {
             w.wx += (vx / d) * spd * dt;
             w.wy += (vy / d) * spd * dt;
+          }
+        }
+      } else if (w.role === 'BUILDER') {
+        if (!w.task || w.task === 'IDLE') {
+          if (w.carry > 0) {
+            const nextIdx = t.grid.findIndex(v => !v);
+            if (nextIdx !== -1) {
+              w.targetIdx = nextIdx;
+              w.task = 'TO_SLOT';
+            }
+          } else if (t.staged > 0 && t.grid.some(v => !v)) {
+            w.task = 'TO_STAGED';
+          }
+        } else if (w.task === 'TO_STAGED') {
+          const sx = 780;
+          const sy = 280;
+          const vx = sx - w.wx;
+          const vy = sy - w.wy;
+          const d = Math.hypot(vx, vy);
+          w.dir = vx >= 0 ? 1 : -1;
+          w.rolling = true;
+
+          if (d < 8) {
+            w.rolling = false;
+            const missingCount = t.grid.filter(v => !v).length;
+            if (t.staged > 0 && missingCount > 0) {
+              const take = Math.min(wCarryCap, t.staged, missingCount);
+              t.staged -= take;
+              w.carry = take;
+              w.carryType = 'CUT';
+              w.targetIdx = t.grid.findIndex(v => !v);
+              w.prog = 0;
+              w.task = 'TO_SLOT';
+            } else {
+              w.task = 'IDLE';
+            }
+          } else {
+            w.wx += (vx / d) * wSpd * 1.15 * dt;
+            w.wy += (vy / d) * wSpd * 1.15 * dt;
+          }
+        } else if (w.task === 'TO_SLOT') {
+          if (w.carry <= 0) {
+            w.carryType = null;
+            w.task = 'TO_STAGED';
+            continue;
+          }
+          if (w.targetIdx < 0 || w.targetIdx >= 64 || t.grid[w.targetIdx]) {
+            w.targetIdx = t.grid.findIndex(v => !v);
+            if (w.targetIdx === -1) {
+              w.task = 'IDLE';
+              continue;
+            }
+          }
+
+          const gx = w.targetIdx % 8;
+          const gz = Math.floor(w.targetIdx / 8);
+          const slotWx = TX + gx * BS + BS / 2;
+          const slotWy = TY + gz * BS + BS / 2;
+          const vx = slotWx - w.wx;
+          const vy = slotWy - w.wy;
+          const d = Math.hypot(vx, vy);
+          w.dir = vx >= 0 ? 1 : -1;
+          w.rolling = false;
+
+          if (d < 6) {
+            w.prog += dt * (0.95 + wBuildLvl * 0.35);
+            if (w.prog >= 1) {
+              w.prog = 0;
+              if (Game.Economy.placeBlockAt(w.targetIdx, slotWx, slotWy)) {
+                w.carry--;
+                if (w.carry <= 0) {
+                  w.carry = 0;
+                  w.carryType = null;
+                  w.task = 'TO_STAGED';
+                } else {
+                  w.targetIdx = t.grid.findIndex(v => !v);
+                }
+              }
+            }
+          } else {
+            w.wx += (vx / d) * wSpd * 0.95 * dt;
+            w.wy += (vy / d) * wSpd * 0.95 * dt;
           }
         }
       }

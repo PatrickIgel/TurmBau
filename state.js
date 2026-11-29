@@ -27,7 +27,11 @@ Game.State = {
       tool: 'MOVE',
       quarry: { rawStored: 3, max: 25, progress: 0 },
       mason: { rawInput: 1, cutStored: 1, max: 25, progress: 0 },
-      tower: { grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(false) },
+      tower: {
+        grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(false),
+        staged: 0,
+        maxStaged: 25
+      },
       grid: this.createInitialGrid(),
       player: { wx: 165, wy: 285, dir: 1, carry: 0, carryType: null, rolling: false },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,

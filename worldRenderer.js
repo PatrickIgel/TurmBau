@@ -2,7 +2,7 @@ window.Game = window.Game || {};
 
 Game.WorldRenderer = {
   draw(ctx) {
-    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, TIERS, FLOORS_PER_TIER } = Game.Config;
+    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, TIERS, FLOORS_PER_TIER, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
     const s = Game.State.data;
     const tier = Game.Economy.getTier();
@@ -46,7 +46,7 @@ Game.WorldRenderer = {
     drawBox(ctx, 415, 225, 0, 75, 100, 8, '#5d4037', '#8d6e63');
     drawBox(ctx, 443, 245, 8, 19, 60, 18, '#37474f', '#90a4ae');
 
-    // Rohstein-Eingangslager (quadratische 12x12 Bloecke)
+    // Rohstein-Eingangslager
     for (let i = 0; i < s.mason.rawInput; i++) {
       const col = i % 2;
       const row = Math.floor((i % 10) / 2);
@@ -54,7 +54,7 @@ Game.WorldRenderer = {
       drawBox(ctx, 417 + col * 13, 232 + row * 17, 8 + lvl * 9, 11, 11, 8, '#607d8b', '#b0bec5');
     }
 
-    // Fertige Bausteine Ausgangslager (quadratische 12x12 Bloecke)
+    // Fertige Bausteine Ausgangslager
     for (let i = 0; i < s.mason.cutStored; i++) {
       const col = i % 2;
       const row = Math.floor((i % 10) / 2);
@@ -71,8 +71,20 @@ Game.WorldRenderer = {
       ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.mason.progress), 5);
     }
 
-    // 4. Quadratischer 8x8 Turm (Rechts)
-    const tx = 810, ty = 175, bs = 26, bh = 13;
+    // 4. Ablage-Palette vor der Baugruppe (fuer angelieferte Bausteine)
+    drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
+    for (let i = 0; i < s.tower.staged; i++) {
+      const col = i % 2;
+      const row = Math.floor((i % 18) / 2);
+      const lvl = Math.floor(i / 18);
+      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, tier.front, tier.top);
+    }
+
+    // 5. Quadratischer 8x8 Turm / Baugruppe (Rechts)
+    const tx = TOWER.TX;
+    const ty = TOWER.TY;
+    const bs = TOWER.BS;
+    const bh = TOWER.BH;
     const prevFloors = Math.min(6, s.floor - 1);
     drawBox(ctx, tx - 8, ty - 8, 0, 8 * bs + 16, 8 * bs + 16, 6, '#3e2723', '#795548');
 
@@ -83,10 +95,31 @@ Game.WorldRenderer = {
     }
 
     const baseZ = 6 + prevFloors * bh;
+    const targetSlot = Game.World.getTargetTowerSlot(s.player.wx, s.player.wy);
+
     for (let gz = 0; gz < 8; gz++) {
       for (let gx = 0; gx < 8; gx++) {
-        if (s.tower.grid[gz * 8 + gx]) {
-          drawBox(ctx, tx + gx * bs, ty + gz * bs, baseZ, bs, bs, bh, tier.front, tier.top);
+        const idx = gz * 8 + gx;
+        const bx = tx + gx * bs;
+        const by = ty + gz * bs;
+        if (s.tower.grid[idx]) {
+          drawBox(ctx, bx, by, baseZ, bs, bs, bh, tier.front, tier.top);
+        } else {
+          // Fehlender Stein-Platz als Bauplan-Raster zeichnen
+          const sp = toScreen(bx, by, baseZ);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sp.x + 1, sp.y + 1, bs - 2, bs - 2);
+
+          if (targetSlot && targetSlot.idx === idx) {
+            ctx.fillStyle = s.player.carry > 0 && s.player.carryType === 'CUT'
+              ? 'rgba(255, 213, 79, 0.42)'
+              : 'rgba(255, 255, 255, 0.2)';
+            ctx.fillRect(sp.x + 1, sp.y + 1, bs - 2, bs - 2);
+            ctx.strokeStyle = '#ffd54f';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sp.x + 1, sp.y + 1, bs - 2, bs - 2);
+          }
         }
       }
     }

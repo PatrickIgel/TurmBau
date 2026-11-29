@@ -51,7 +51,6 @@ Game.HUD = {
       return;
     }
 
-    // Tab: MEINE HELFER
     if (s.workers.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'hire-card';
@@ -65,6 +64,9 @@ Game.HUD = {
     const roleLabels = Game.Config.HELPER_ROLES;
 
     for (const w of s.workers) {
+      if (!w.stats.build) {
+        w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
+      }
       const isSelected = this.selectedHelperId === w.id;
       const item = document.createElement('div');
       item.className = 'helper-item' + (isSelected ? ' selected' : '');
@@ -85,7 +87,6 @@ Game.HUD = {
         const details = document.createElement('div');
         details.className = 'helper-details';
 
-        // 1. Zuweisung
         const roleTitle = document.createElement('div');
         roleTitle.className = 'detail-section-title';
         roleTitle.textContent = 'Aufgabe zuweisen';
@@ -102,7 +103,6 @@ Game.HUD = {
         }
         details.appendChild(roleGrid);
 
-        // 2. Verbesserungen
         const statTitle = document.createElement('div');
         statTitle.className = 'detail-section-title';
         statTitle.textContent = 'Helfer verbessern';
@@ -114,7 +114,8 @@ Game.HUD = {
           { key: 'speed', label: 'Lauf-Tempo' },
           { key: 'carry', label: 'Tragekapazität' },
           { key: 'mine',  label: 'Abbau Tempo/Kap.' },
-          { key: 'mason', label: 'Steinmetz Tempo/Kap.' }
+          { key: 'mason', label: 'Steinmetz Tempo/Kap.' },
+          { key: 'build', label: 'Bauarbeiter-Tempo' }
         ];
 
         for (const sd of statDefs) {
@@ -176,13 +177,22 @@ Game.HUD = {
     document.getElementById('masonRawTxt').textContent = `${s.mason.rawInput}/${s.mason.max}`;
     document.getElementById('cutTxt').textContent = `${s.mason.cutStored}/${s.mason.max}`;
     document.getElementById('helperCountTxt').textContent = s.workers.length;
+    document.getElementById('tabHelperCount').textContent = s.workers.length;
 
     const upgs = Object.values(s.upgrades);
     document.querySelectorAll('.upg-btn').forEach((b, i) => {
       if (upgs[i]) b.disabled = s.money < upgs[i].cost;
     });
 
-    // Live-Update der Buttons im geoeffneten Helfer-Shop
+    const placeBtn = document.getElementById('placeBtn');
+    if (placeBtn) {
+      const canPlace = s.player.carry > 0
+        && s.player.carryType === 'CUT'
+        && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
+      placeBtn.disabled = !canPlace;
+      placeBtn.classList.toggle('ready', canPlace);
+    }
+
     const modal = document.getElementById('helperModal');
     if (modal && !modal.classList.contains('hidden')) {
       const hireBtn = document.getElementById('hireHelperActionBtn');

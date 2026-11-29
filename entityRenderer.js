@@ -1,9 +1,20 @@
 window.Game = window.Game || {};
 
 Game.EntityRenderer = {
-  drawHedgehog(ctx, wx, wy, dir, carryCount, carryType, rolling, isPlayer) {
+  getActorZ(wx, wy) {
+    const s = Game.State.data;
+    const { TX, TY, BS, BH } = Game.Config.TOWER;
+    const size = 8 * BS;
+    if (wx >= TX - 6 && wx <= TX + size + 6 && wy >= TY - 6 && wy <= TY + size + 6) {
+      const prevFloors = Math.min(6, s.floor - 1);
+      return 6 + prevFloors * BH;
+    }
+    return 0;
+  },
+
+  drawHedgehog(ctx, wx, wy, wz, dir, carryCount, carryType, rolling, isPlayer) {
     const { toScreen, drawBox } = Game.Projection;
-    const s = toScreen(wx, wy, 0);
+    const s = toScreen(wx, wy, wz);
 
     ctx.save();
     ctx.translate(s.x, s.y);
@@ -54,7 +65,7 @@ Game.EntityRenderer = {
     const cFront = carryType === 'RAW' ? '#607d8b' : tier.front;
     const cTop = carryType === 'RAW' ? '#b0bec5' : tier.top;
     for (let i = 0; i < carryCount; i++) {
-      drawBox(ctx, wx - 10, wy - 10, 20 + i * 13, 20, 20, 12, cFront, cTop);
+      drawBox(ctx, wx - 10, wy - 10, wz + 20 + i * 13, 20, 20, 12, cFront, cTop);
     }
   },
 
@@ -63,7 +74,10 @@ Game.EntityRenderer = {
     const { toScreen } = Game.Projection;
 
     const actors = [...s.workers, { ...s.player, isPlayer: true }].sort((a, b) => a.wy - b.wy);
-    actors.forEach(a => this.drawHedgehog(ctx, a.wx, a.wy, a.dir || 1, a.carry || 0, a.carryType, a.rolling, !!a.isPlayer));
+    actors.forEach(a => {
+      const wz = this.getActorZ(a.wx, a.wy);
+      this.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carry || 0, a.carryType, a.rolling, !!a.isPlayer);
+    });
 
     s.particles.forEach(pt => {
       const p = toScreen(pt.wx, pt.wy, pt.wz);
