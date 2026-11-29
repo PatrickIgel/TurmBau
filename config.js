@@ -18,9 +18,7 @@ Game.Config = {
   TILES: {
     GRASS: 0,
     PATH: 1,
-    FAST_PATH: 2,
-    ROCK: 3,
-    WATER: 4
+    FAST_PATH: 2
   },
   PATH_COSTS: {
     PATH: 2,
