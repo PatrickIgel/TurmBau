@@ -517,6 +517,14 @@ canvas {
   background: #8d6e63;
 }
 
+.hotbar-icon.crate {
+  background: #a1887f;
+}
+
+.hotbar-icon.conveyor {
+  background: #00acc1;
+}
+
 .hotbar-label {
   font-size: 9px;
   font-weight: 800;

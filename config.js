@@ -12,20 +12,20 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v6',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v7',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
+  // Nur stationaere Helfer an den Arbeitsstationen
   HELPER_ROLES: {
-    MINER: 'Steinbruch',
-    MASON: 'Steinmetz',
-    CARRIER_MASON: 'Träger zum Steinmetz',
-    CARRIER_TOWER: 'Träger zur Baugruppe',
-    BUILDER: 'Bauarbeiter',
+    MINER: 'Steinbruch-Arbeiter',
+    MASON: 'Steinmetz-Arbeiter',
     ORE_MINER: 'Erz-Minenarbeiter',
-    CRUSHER_WORKER: 'Zerkleinerer & Veredler'
+    CRUSHER_WORKER: 'Zerkleinerer-Arbeiter',
+    REFINER_WORKER: 'Veredler-Arbeiter'
   },
-  // Basis-Baustein (polierter Sandstein) + 5 veredelte Edelstein-Bloecke
+  CRATE_DEFAULT_CAPACITY: 4,
+  CONVEYOR_SPEED: 1.35, // Kaestchen pro Sekunde
   BLOCK_TYPES: {
     STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1 },
     LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4 },
@@ -34,7 +34,6 @@ Game.Config = {
     GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120 },
     DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450 }
   },
-  // 5 freischaltbare Minen am oberen Spielfeldrand
   MINES: {
     LIME: {
       id: 'LIME',
@@ -97,7 +96,6 @@ Game.Config = {
       blockType: 'DIAMOND'
     }
   },
-  // Zerkleinerer & Veredler im oberen Bereich unterhalb der Minen
   CRUSHER: {
     wx: 295,
     wy: 92,
@@ -115,9 +113,27 @@ Game.Config = {
       id: 'PATH',
       name: 'Weg-Platte',
       shortName: 'WEG',
-      desc: 'Erhöht das Lauftempo von dir und deinen Trägern (+60%).',
+      desc: 'Erhöht dein eigenes Lauftempo auf diesem Feld (+60%).',
       baseCost: 2,
       mult: 1.0,
+      comingSoon: false
+    },
+    CRATE: {
+      id: 'CRATE',
+      name: 'Lagerkiste (1×1)',
+      shortName: 'KISTE',
+      desc: '1×1 Lagerkiste (4 Plätze). Speichert abgebaute, geschliffene oder veredelte Materialien als Start- und Zielpunkt für Förderbänder.',
+      baseCost: 10,
+      mult: 1.15,
+      comingSoon: false
+    },
+    CONVEYOR: {
+      id: 'CONVEYOR',
+      name: 'Förderband (1×1)',
+      shortName: 'BAND',
+      desc: 'Transportiert Materialien vollautomatisch von Lagerkisten zu anderen Lagerkisten oder Stationen. Mit Taste R vor dem Bauen drehen.',
+      baseCost: 8,
+      mult: 1.1,
       comingSoon: false
     },
     MASON: {
@@ -134,15 +150,6 @@ Game.Config = {
       name: 'Baukran',
       shortName: 'KRAN',
       desc: 'Hebt mehrere Bausteine gleichzeitig in die Etage.',
-      baseCost: 0,
-      mult: 1,
-      comingSoon: true
-    },
-    CONVEYOR: {
-      id: 'CONVEYOR',
-      name: 'Förderband & Gerüst',
-      shortName: 'BAND',
-      desc: 'Transportiert Steine vollautomatisch über das Feld.',
       baseCost: 0,
       mult: 1,
       comingSoon: true

@@ -1,13 +1,51 @@
 window.Game = window.Game || {};
 
 Game.WorldRenderer = {
+  getItemColors(item) {
+    const { BLOCK_TYPES, MINES } = Game.Config;
+    const stoneDef = BLOCK_TYPES.STONE;
+    if (!item) return { front: '#607d8b', top: '#b0bec5' };
+
+    if (item.kind === 'PLACEABLE_BLOCK') {
+      const bDef = BLOCK_TYPES[item.blockType] || stoneDef;
+      return { front: bDef.front, top: bDef.top };
+    }
+    if (item.kind === 'ORE_BLOCK') {
+      const mDef = MINES[item.mat];
+      return { front: mDef ? mDef.front : '#607d8b', top: mDef ? mDef.top : '#b0bec5' };
+    }
+    if (item.kind === 'DUST_BASKET') {
+      const mDef = MINES[item.mat];
+      return { front: '#6d4c41', top: mDef ? mDef.dust : '#ffffff' };
+    }
+    return { front: '#607d8b', top: '#b0bec5' };
+  },
+
+  drawDirectionArrow(ctx, cx, cy, dir, color = '#ffd54f') {
+    ctx.save();
+    ctx.translate(cx, cy);
+    const angles = { RIGHT: 0, DOWN: Math.PI / 2, LEFT: Math.PI, UP: -Math.PI / 2 };
+    ctx.rotate(angles[dir] || 0);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#111';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-4, -5);
+    ctx.lineTo(-2, 0);
+    ctx.lineTo(-4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, CRUSHER, REFINER, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
     const s = Game.State.data;
     const stoneDef = BLOCK_TYPES.STONE;
 
-    // Gesamte Bildschirmflaeche mit gruenem Gras fuellen
     ctx.fillStyle = '#7cb342';
     ctx.fillRect(0, 0, W, H);
 
@@ -20,8 +58,8 @@ Game.WorldRenderer = {
       drawBox(ctx, 84 + col * 24, 54 + row * 38, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
     }
 
-    // 2. Quadratisches Boden-Raster & Wege (ab Reihe 6, oberer Rand ist Produktionszone)
-    for (let r = 6; r < ROWS; r++) {
+    // 2. Quadratisches Boden-Raster & Wege (ab Reihe 2 damit Kisten & Foerderbaender auch oben an Minen/Maschinen angeschlossen werden koennen)
+    for (let r = 2; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (Game.Pathfinding.isMasonCell(r, c)) continue;
         const wx = GX + c * TILE;
@@ -42,7 +80,42 @@ Game.WorldRenderer = {
       }
     }
 
-    // 3. 5 Rohstoff-Minen am oberen Spielfeldrand (Kalk, Bronze, Silber, Gold, Diamant)
+    // 3. 1x1 Foerderbaender zeichnen
+    const dirDeltas = { RIGHT: [1, 0], DOWN: [0, 1], LEFT: [-1, 0], UP: [0, -1] };
+    for (const cv of s.conveyors) {
+      const wx = GX + cv.c * TILE;
+      const wy = GY + cv.r * TILE;
+      drawBox(ctx, wx + 2, wy + 2, 0, TILE - 4, TILE - 4, 4, '#263238', '#455a64');
+      const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
+      this.drawDirectionArrow(ctx, center.x, center.y, cv.dir, '#00e5ff');
+
+      if (cv.item) {
+        const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
+        const offset = (cv.progress - 0.5) * (TILE * 0.7);
+        const ix = wx + TILE / 2 + dx * offset - 6;
+        const iy = wy + TILE / 2 + dy * offset - 6;
+        const cols = this.getItemColors(cv.item);
+        drawBox(ctx, ix, iy, 4, 12, 12, 8, cols.front, cols.top);
+      }
+    }
+
+    // 4. 1x1 Lagerkisten zeichnen (Standard 4 Plaetze)
+    for (const cr of s.crates) {
+      const wx = GX + cr.c * TILE;
+      const wy = GY + cr.r * TILE;
+      drawBox(ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 9, '#6d4c41', '#a1887f');
+
+      // Bis zu 4 gelagerte Materialien sichtbar in der Kiste darstellen (2x2 Raster)
+      for (let i = 0; i < cr.items.length; i++) {
+        const item = cr.items[i];
+        const cols = this.getItemColors(item);
+        const ic = i % 2;
+        const ir = Math.floor(i / 2);
+        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9, 8, 8, 6, cols.front, cols.top);
+      }
+    }
+
+    // 5. 5 Rohstoff-Minen am oberen Spielfeldrand (Kalk, Bronze, Silber, Gold, Diamant)
     ctx.font = 'bold 11px sans-serif';
     for (const [key, def] of Object.entries(MINES)) {
       const mState = s.mines[key];
@@ -52,7 +125,6 @@ Game.WorldRenderer = {
 
       drawBox(ctx, def.wx, def.wy, 0, 75, 36, 26, frontCol, topCol);
 
-      // Beschriftung ueber der Mine
       const labelPos = toScreen(def.wx + 4, def.wy - 4, 28);
       ctx.fillStyle = '#111';
       ctx.fillText(unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`, labelPos.x + 1, labelPos.y + 1);
@@ -68,7 +140,7 @@ Game.WorldRenderer = {
       }
     }
 
-    // 4. Zerkleinerer (Erz-Bloecke -> Staub-Koerbe)
+    // 6. Zerkleinerer (Erz-Bloecke -> Staub-Koerbe)
     drawBox(ctx, CRUSHER.wx, CRUSHER.wy, 0, CRUSHER.w, CRUSHER.h, 22, '#263238', '#455a64');
     const crLabel = toScreen(CRUSHER.wx + 2, CRUSHER.wy - 4, 24);
     ctx.fillStyle = '#111';
@@ -76,7 +148,6 @@ Game.WorldRenderer = {
     ctx.fillStyle = '#80deea';
     ctx.fillText(`ZERKLEINERER (${s.crusher.oreQueue.length})`, crLabel.x, crLabel.y);
 
-    // Fertige Staub-Koerbe rechts neben dem Zerkleinerer
     for (let i = 0; i < s.crusher.dustStored.length; i++) {
       const mat = s.crusher.dustStored[i];
       const mDef = MINES[mat];
@@ -92,7 +163,7 @@ Game.WorldRenderer = {
       ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.crusher.progress), 5);
     }
 
-    // 5. Veredler (Polierte Steine + Staub-Koerbe -> Edle Bloecke)
+    // 7. Veredler (Polierte Steine + Staub-Koerbe -> Edle Bloecke)
     drawBox(ctx, REFINER.wx, REFINER.wy, 0, REFINER.w, REFINER.h, 24, '#4a148c', '#7b1fa2');
     const rfLabel = toScreen(REFINER.wx + 2, REFINER.wy - 4, 26);
     ctx.fillStyle = '#111';
@@ -100,7 +171,6 @@ Game.WorldRenderer = {
     ctx.fillStyle = '#ea80fc';
     ctx.fillText(`VEREDLER (S:${s.refiner.stoneInput} | St:${s.refiner.dustQueue.length})`, rfLabel.x, rfLabel.y);
 
-    // Fertige veredelte Bloecke rechts neben dem Veredler
     for (let i = 0; i < s.refiner.refinedStored.length; i++) {
       const bType = s.refiner.refinedStored[i];
       const bDef = BLOCK_TYPES[bType] || stoneDef;
@@ -117,7 +187,7 @@ Game.WorldRenderer = {
       ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.refiner.progress), 5);
     }
 
-    // Bau-Vorschau auf dem Raster (wenn Inventar-Item ausgewaehlt ist)
+    // Bau-Vorschau auf dem Raster
     const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
     if (preview) {
       const px = OX + GX + preview.c * TILE;
@@ -129,9 +199,13 @@ Game.WorldRenderer = {
       ctx.strokeStyle = preview.valid ? '#ffd54f' : '#e53935';
       ctx.lineWidth = 2.5;
       ctx.strokeRect(px, py, pw, ph);
+
+      if (preview.key === 'CONVEYOR') {
+        this.drawDirectionArrow(ctx, px + pw / 2, py + ph / 2, preview.dir, preview.valid ? '#00e5ff' : '#e53935');
+      }
     }
 
-    // 6. Alle 3x3 Steinmetz-Stationen (75x75) -> erzeugen polierte Steine
+    // 8. Alle 3x3 Steinmetz-Stationen (75x75)
     for (const st of s.masonStations) {
       const b = Game.World.getStationBounds(st);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#5d4037', '#8d6e63');
@@ -160,7 +234,7 @@ Game.WorldRenderer = {
       }
     }
 
-    // 7. Ablage-Palette vor der Baugruppe (fuer angelieferte Bloecke aller Typen)
+    // 9. Ablage-Palette vor der Baugruppe (fuer per Foerderband oder Spieler angelieferte Bloecke)
     drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
     for (let i = 0; i < s.tower.staged.length; i++) {
       const bType = s.tower.staged[i];
@@ -171,7 +245,7 @@ Game.WorldRenderer = {
       drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, bDef.front, bDef.top);
     }
 
-    // 8. Quadratischer 8x8 Turm / Baugruppe (Rechts)
+    // 10. Quadratischer 8x8 Turm / Baugruppe (Rechts)
     const tx = TOWER.TX;
     const ty = TOWER.TY;
     const bs = TOWER.BS;
@@ -179,7 +253,6 @@ Game.WorldRenderer = {
     const prevFloors = Math.min(6, s.floor - 1);
     drawBox(ctx, tx - 8, ty - 8, 0, 8 * bs + 16, 8 * bs + 16, 6, '#3e2723', '#795548');
 
-    // Abgeschlossene untere Etagen
     for (let f = 0; f < prevFloors; f++) {
       drawBox(ctx, tx, ty, 6 + f * bh, 8 * bs, 8 * bs, bh, stoneDef.front, stoneDef.top);
     }

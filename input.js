@@ -39,6 +39,9 @@ Game.Input = {
           e.preventDefault();
         }
       }
+      if (e.key === 'r' || e.key === 'R') {
+        Game.World.rotateBuildDir();
+      }
       if (e.key >= '1' && e.key <= String(Game.Config.HOTBAR_SLOTS)) {
         Game.HUD.selectHotbarSlot(Number(e.key) - 1);
       }

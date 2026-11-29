@@ -3,25 +3,28 @@ window.Game = window.Game || {};
 Game.Simulation = {
   update(dt) {
     const s = Game.State.data;
+    const baseSpd = 175 + (s.upgrades.speed.lvl - 1) * 28;
     const maxCarry = s.upgrades.carry.lvl;
-    const baseSpd = 160 + (s.upgrades.speed.lvl - 1) * 26;
 
+    Game.Entities.updateConveyors(dt);
     Game.Entities.updatePlayer(dt, Game.Input.keys, baseSpd, maxCarry);
     Game.Entities.updateWorkers(dt);
 
-    s.popups.forEach(pop => {
-      pop.wz += 32 * dt;
-      pop.life -= dt;
-    });
-    s.popups = s.popups.filter(pop => pop.life > 0);
-
-    s.particles.forEach(pt => {
+    for (let i = s.particles.length - 1; i >= 0; i--) {
+      const pt = s.particles[i];
       pt.wx += pt.vx * dt;
       pt.wy += pt.vy * dt;
       pt.wz += pt.vz * dt;
       pt.life -= dt;
-    });
-    s.particles = s.particles.filter(pt => pt.life > 0);
+      if (pt.life <= 0) s.particles.splice(i, 1);
+    }
+
+    for (let i = s.popups.length - 1; i >= 0; i--) {
+      const pop = s.popups[i];
+      pop.wz += 24 * dt;
+      pop.life -= dt;
+      if (pop.life <= 0) s.popups.splice(i, 1);
+    }
 
     Game.Storage.update(dt);
   }

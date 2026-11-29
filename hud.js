@@ -57,6 +57,7 @@ Game.HUD = {
     if (!box) return;
     const s = Game.State.data;
     const invKeys = Object.keys(s.inventory);
+    const dirArrow = { RIGHT: '→', DOWN: '↓', LEFT: '←', UP: '↑' }[s.buildDir || 'RIGHT'] || '→';
     box.innerHTML = '';
 
     for (let i = 0; i < Game.Config.HOTBAR_SLOTS; i++) {
@@ -73,10 +74,11 @@ Game.HUD = {
 
       let inner = `<span class="hotbar-key">${i + 1}</span>`;
       if (def) {
-        const iconClass = key === 'PATH' ? 'path' : 'mason';
+        const iconClass = key.toLowerCase();
+        const label = key === 'CONVEYOR' ? `${def.shortName} ${dirArrow}` : def.shortName;
         inner += `
           <div class="hotbar-icon ${iconClass}"></div>
-          <div class="hotbar-label">${def.shortName}</div>
+          <div class="hotbar-label">${label}</div>
           <div class="hotbar-count">${count}</div>
         `;
       }
@@ -94,7 +96,7 @@ Game.HUD = {
     const intro = document.createElement('div');
     intro.style.fontSize = '12px';
     intro.style.color = '#cfd8dc';
-    intro.innerHTML = 'Schalte oben am Spielfeldrand neue Rohstoff-Minen frei. Ablauf: <strong>Mine (Erz-Block) → Zerkleinerer (Staub-Korb) → Veredler (+ polierter Stein) → Edler Block</strong>.';
+    intro.innerHTML = 'Schalte oben am Spielfeldrand neue Rohstoff-Minen frei. Platziere <strong>Lagerkisten (1×1)</strong> direkt an Quellen/Stationen und verbinde sie mit <strong>Förderbändern (1×1, Taste R zum Drehen)</strong>.';
     body.appendChild(intro);
 
     const grid = document.createElement('div');
@@ -197,9 +199,9 @@ Game.HUD = {
       const card = document.createElement('div');
       card.className = 'hire-card';
       card.innerHTML = `
-        <h3>Neuen Igel-Helfer einstellen</h3>
-        <p>Stelle einen neuen Igel ein. Im Tab <strong>MEINE HELFER</strong> kannst du ihn jederzeit einer Aufgabe zuweisen und seine Werte einzeln verbessern.</p>
-        <div>Aktuelle Helfer: <strong>${s.workers.length}</strong></div>
+        <h3>Neuen Stations-Helfer einstellen</h3>
+        <p>Stelle einen stationären Igel-Helfer für deine Abbau- oder Verarbeitungsstationen ein. Den Transport zwischen den Stationen übernehmen deine <strong>Lagerkisten &amp; Förderbänder</strong>.</p>
+        <div>Aktuelle Stations-Helfer: <strong>${s.workers.length}</strong></div>
       `;
 
       const hireBtn = document.createElement('button');
@@ -217,7 +219,7 @@ Game.HUD = {
     if (s.workers.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'hire-card';
-      empty.innerHTML = '<p>Du hast noch keine Helfer eingestellt. Wechsle in den Tab <strong>NEUER HELFER</strong>, um deinen ersten Igel anzuheuern.</p>';
+      empty.innerHTML = '<p>Du hast noch keine Stations-Helfer eingestellt. Wechsle in den Tab <strong>NEUER HELFER</strong>, um deinen ersten Igel anzuheuern.</p>';
       body.appendChild(empty);
       return;
     }
@@ -227,7 +229,6 @@ Game.HUD = {
     const roleLabels = Game.Config.HELPER_ROLES;
 
     for (const w of s.workers) {
-      if (!w.stats.build) w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
       if (!w.stats.refine) w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
 
       const isSelected = this.selectedHelperId === w.id;
@@ -252,7 +253,7 @@ Game.HUD = {
 
         const roleTitle = document.createElement('div');
         roleTitle.className = 'detail-section-title';
-        roleTitle.textContent = 'Aufgabe zuweisen';
+        roleTitle.textContent = 'Station zuweisen';
         details.appendChild(roleTitle);
 
         const roleGrid = document.createElement('div');
@@ -268,18 +269,15 @@ Game.HUD = {
 
         const statTitle = document.createElement('div');
         statTitle.className = 'detail-section-title';
-        statTitle.textContent = 'Helfer verbessern';
+        statTitle.textContent = 'Stations-Helfer verbessern';
         details.appendChild(statTitle);
 
         const statGrid = document.createElement('div');
         statGrid.className = 'stat-grid';
         const statDefs = [
-          { key: 'speed',  label: 'Lauf-Tempo' },
-          { key: 'carry',  label: 'Tragekapazität' },
           { key: 'mine',   label: 'Abbau Tempo/Kap.' },
           { key: 'mason',  label: 'Steinmetz Tempo/Kap.' },
-          { key: 'build',  label: 'Bauarbeiter-Tempo' },
-          { key: 'refine', label: 'Zerkleinerer/Veredler' }
+          { key: 'refine', label: 'Zerkleinerer & Veredler' }
         ];
 
         for (const sd of statDefs) {

@@ -18,6 +18,11 @@ Game.Storage = {
         refiner: s.refiner,
         masonStations: s.masonStations,
         nextStationId: s.nextStationId,
+        crates: s.crates,
+        nextCrateId: s.nextCrateId,
+        conveyors: s.conveyors,
+        nextConveyorId: s.nextConveyorId,
+        buildDir: s.buildDir,
         buildShopCosts: s.buildShopCosts,
         inventory: s.inventory,
         selectedHotbarSlot: s.selectedHotbarSlot,
@@ -42,7 +47,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 6) return false;
+      if (!saved || saved.version !== 7) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -52,6 +57,9 @@ Game.Storage = {
       s.helperHireCost = Number(saved.helperHireCost) || Game.Config.HELPER_HIRE_BASE_COST;
       s.nextHelperId = Number(saved.nextHelperId) || 1;
       s.nextStationId = Number(saved.nextStationId) || 2;
+      s.nextCrateId = Number(saved.nextCrateId) || 1;
+      s.nextConveyorId = Number(saved.nextConveyorId) || 1;
+      s.buildDir = saved.buildDir || 'RIGHT';
       s.selectedHotbarSlot = Number(saved.selectedHotbarSlot) || 0;
 
       if (saved.quarry) Object.assign(s.quarry, saved.quarry);
@@ -65,6 +73,12 @@ Game.Storage = {
 
       if (Array.isArray(saved.masonStations) && saved.masonStations.length > 0) {
         s.masonStations = saved.masonStations;
+      }
+      if (Array.isArray(saved.crates)) {
+        s.crates = saved.crates;
+      }
+      if (Array.isArray(saved.conveyors)) {
+        s.conveyors = saved.conveyors;
       }
       if (saved.buildShopCosts) Object.assign(s.buildShopCosts, saved.buildShopCosts);
       if (saved.inventory) Object.assign(s.inventory, saved.inventory);
@@ -86,14 +100,16 @@ Game.Storage = {
         if (!Array.isArray(s.player.carryItems)) s.player.carryItems = [];
       }
       if (Array.isArray(saved.workers)) {
-        s.workers = saved.workers.map(w => {
-          if (!Array.isArray(w.carryItems)) w.carryItems = [];
-          if (w.stats) {
-            if (!w.stats.build) w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
-            if (!w.stats.refine) w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
-          }
-          return w;
-        });
+        const validRoles = Object.keys(Game.Config.HELPER_ROLES);
+        s.workers = saved.workers
+          .filter(w => validRoles.includes(w.role))
+          .map(w => {
+            if (!Array.isArray(w.carryItems)) w.carryItems = [];
+            if (w.stats && !w.stats.refine) {
+              w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
+            }
+            return w;
+          });
       }
       if (saved.upgrades) {
         for (const k of Object.keys(s.upgrades)) {

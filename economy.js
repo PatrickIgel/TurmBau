@@ -14,7 +14,6 @@ Game.Economy = {
     s.placedInFloor++;
     const earned = Math.max(1, Math.round(bDef.val * (1 + s.upgrades.crane.lvl * 0.25)));
 
-    // Neue Etage startet sauber ohne Seltenheits-Wechsel
     if (s.placedInFloor >= Game.Config.BLOCKS_PER_FLOOR) {
       s.floor++;
       s.placedInFloor = 0;
@@ -54,7 +53,7 @@ Game.Economy = {
 
     s.money -= def.unlockCost;
     mState.unlocked = true;
-    mState.stored = 2; // Startvorrat von 2 Erz-Bloecken
+    mState.stored = 2;
 
     Game.Audio.beep(700, 0.14, 'sine');
     Game.HUD.renderResourceModal();
@@ -99,25 +98,16 @@ Game.Economy = {
     const id = s.nextHelperId++;
     const helper = {
       id,
-      name: 'Helfer #' + id,
+      name: 'Stations-Helfer #' + id,
       role: 'MINER',
       wx: 76 + Math.random() * 14,
       wy: 40 + Math.random() * 470,
       prog: 0,
-      carryItems: [],
-      task: 'IDLE',
-      targetIdx: -1,
       targetStationId: null,
       targetMineKey: null,
-      route: [],
-      step: 0,
-      rolling: false,
       stats: {
-        speed:  { lvl: 1, cost: 8,  mult: 1.55 },
-        carry:  { lvl: 1, cost: 12, mult: 1.75 },
         mine:   { lvl: 1, cost: 10, mult: 1.6 },
         mason:  { lvl: 1, cost: 10, mult: 1.6 },
-        build:  { lvl: 1, cost: 10, mult: 1.6 },
         refine: { lvl: 1, cost: 12, mult: 1.65 }
       }
     };
@@ -133,37 +123,12 @@ Game.Economy = {
   setHelperRole(helperId, newRole) {
     const s = Game.State.data;
     const w = s.workers.find(item => item.id === helperId);
-    if (!w || w.role === newRole) return false;
-
-    // Getragene Items sicher ins entsprechende Lager zuruecklegen
-    if (Array.isArray(w.carryItems) && w.carryItems.length > 0) {
-      for (const it of w.carryItems) {
-        if (it.kind === 'RAW') {
-          s.quarry.rawStored = Math.min(s.quarry.max, s.quarry.rawStored + 1);
-        } else if (it.kind === 'PLACEABLE_BLOCK') {
-          if (w.role === 'BUILDER') {
-            s.tower.staged.push(it.blockType || 'STONE');
-          } else if (s.masonStations[0]) {
-            s.masonStations[0].cutStored = Math.min(s.masonStations[0].max, s.masonStations[0].cutStored + 1);
-          }
-        } else if (it.kind === 'ORE_BLOCK' && it.mat && s.mines[it.mat]) {
-          s.mines[it.mat].stored = Math.min(s.mines[it.mat].max, s.mines[it.mat].stored + 1);
-        } else if (it.kind === 'DUST_BASKET' && it.mat) {
-          s.crusher.dustStored.push(it.mat);
-        }
-      }
-      w.carryItems = [];
-    }
+    if (!w || w.role === newRole || !Game.Config.HELPER_ROLES[newRole]) return false;
 
     w.role = newRole;
     w.prog = 0;
-    w.task = 'IDLE';
-    w.targetIdx = -1;
     w.targetStationId = null;
     w.targetMineKey = null;
-    w.route = [];
-    w.step = 0;
-    w.rolling = false;
 
     if (newRole === 'MINER') {
       w.wx = 76 + Math.random() * 14;
@@ -173,23 +138,15 @@ Game.Economy = {
       const b = Game.World.getStationBounds(st);
       w.wx = b.cx + (Math.random() - 0.5) * 14;
       w.wy = b.cy + (Math.random() - 0.5) * 36;
-    } else if (newRole === 'CARRIER_MASON') {
-      w.wx = 165;
-      w.wy = 285;
-    } else if (newRole === 'CARRIER_TOWER') {
-      const st = s.masonStations[0];
-      const b = Game.World.getStationBounds(st);
-      w.wx = b.x2 + 12;
-      w.wy = b.cy;
-    } else if (newRole === 'BUILDER') {
-      w.wx = 780;
-      w.wy = 280;
     } else if (newRole === 'ORE_MINER') {
-      w.wx = 240;
-      w.wy = 62;
+      w.wx = 250;
+      w.wy = 60;
     } else if (newRole === 'CRUSHER_WORKER') {
-      w.wx = 420;
-      w.wy = 125;
+      w.wx = Game.Config.CRUSHER.wx + 37;
+      w.wy = Game.Config.CRUSHER.wy + 64;
+    } else if (newRole === 'REFINER_WORKER') {
+      w.wx = Game.Config.REFINER.wx + 45;
+      w.wy = Game.Config.REFINER.wy + 72;
     }
 
     Game.Audio.beep(480, 0.06);

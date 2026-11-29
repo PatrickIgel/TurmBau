@@ -32,8 +32,8 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 6,
-      money: 10,
+      version: 7,
+      money: 25,
       floor: 1,
       placedInFloor: 0,
       sound: true,
@@ -41,15 +41,15 @@ Game.State = {
       quarry: { rawStored: 3, max: 25, progress: 0 },
       mines: this.createDefaultMines(),
       crusher: {
-        oreQueue: [],   // z.B. ['LIME', 'GOLD'] -> Rohstoff-Bloecke zum Zermahlen
-        dustStored: [], // fertige Staub-Koerbe zum Abholen
+        oreQueue: [],
+        dustStored: [],
         max: 20,
         progress: 0
       },
       refiner: {
-        stoneInput: 0,   // polierte Steine als Basis
-        dustQueue: [],   // Staub-Koerbe zum Veredeln
-        refinedStored: [], // fertige edle Bloecke (z.B. ['LIME', 'BRONZE'])
+        stoneInput: 0,
+        dustQueue: [],
+        refinedStored: [],
         max: 25,
         progress: 0
       },
@@ -57,23 +57,35 @@ Game.State = {
         { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0 }
       ],
       nextStationId: 2,
+      // 1x1 Lagerkisten auf dem Raster: { id, c, r, capacity: 4, items: [] }
+      crates: [
+        { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [] },
+        { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [] }
+      ],
+      nextCrateId: 3,
+      // 1x1 Foerderbaender auf dem Raster: { id, c, r, dir: 'RIGHT'|'DOWN'|'LEFT'|'UP', item: null, progress: 0 }
+      conveyors: [],
+      nextConveyorId: 1,
+      buildDir: 'RIGHT',
       buildShopCosts: {
         PATH: Game.Config.BUILD_ITEMS.PATH.baseCost,
+        CRATE: Game.Config.BUILD_ITEMS.CRATE.baseCost,
+        CONVEYOR: Game.Config.BUILD_ITEMS.CONVEYOR.baseCost,
         MASON: Game.Config.BUILD_ITEMS.MASON.baseCost
       },
       inventory: {
         PATH: 0,
+        CRATE: 2,
+        CONVEYOR: 4,
         MASON: 0
       },
-      selectedHotbarSlot: 0,
+      selectedHotbarSlot: 1,
       tower: {
-        // Jedes Feld enthaelt null (leer) oder BlockType-String ('STONE', 'LIME', 'BRONZE', 'SILVER', 'GOLD', 'DIAMOND')
         grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(null),
-        staged: [], // Array von BlockType-Strings vor der Baugruppe
+        staged: [],
         maxStaged: 25
       },
       grid: this.createInitialGrid(),
-      // carryItems: Array von Item-Objekten, z.B. { kind: 'RAW' | 'CUT' | 'ORE_BLOCK' | 'DUST_BASKET' | 'REFINED_BLOCK', mat?: 'LIME'|... }
       player: { wx: 165, wy: 285, dir: 1, carryItems: [], rolling: false },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
       nextHelperId: 1,
