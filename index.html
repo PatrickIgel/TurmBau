@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Hedgehog Tower Builder</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+  <div id="ui">
+    <div class="hud-top">
+      <div class="panel">
+        <div>GELD: <span id="moneyTxt">0 EUR</span></div>
+        <div>ETAGE: <span id="floorTxt">1 (Sandstein)</span></div>
+        <div>SCHICHT: <span id="layerTxt">0/64</span><div class="bar-wrap"><div class="bar-fill" id="layerBar"></div></div></div>
+        <div>LAGER: <span id="storeTxt">0/25</span></div>
+      </div>
+      <div class="panel">
+        <button class="btn-sm active" id="toolMove">STEUERN</button>
+        <button class="btn-sm" id="toolPath">WEG (2 EUR)</button>
+        <button class="btn-sm" id="toolFast">SCHNELLWEG (8 EUR)</button>
+        <button class="btn-sm" id="toolErase">ABRISS</button>
+        <button class="btn-sm" id="soundBtn">TON: AN</button>
+        <button class="btn-sm" id="saveBtn">SPEICHERN</button>
+        <button class="btn-sm danger" id="resetBtn">NEUSTART</button>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="dpad">
+        <button class="ctrl-btn red" data-key="ArrowLeft">LINKS</button>
+        <button class="ctrl-btn red" data-key="ArrowUp">HOCH</button>
+        <button class="ctrl-btn red" data-key="ArrowDown">RUNTER</button>
+        <button class="ctrl-btn red" data-key="ArrowRight">RECHTS</button>
+      </div>
+      <div class="upgrades" id="upgBox"></div>
+      <div class="dpad">
+        <button class="ctrl-btn green" id="actBtn">KLOPFEN<br><small>LEERTASTE</small></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1. Core -->
+  <script src="js/core/config.js"></script>
+  <script src="js/core/state.js"></script>
+  <script src="js/core/storage.js"></script>
+  <!-- 2. Systems -->
+  <script src="js/systems/audio.js"></script>
+  <script src="js/systems/pathfinding.js"></script>
+  <script src="js/systems/economy.js"></script>
+  <script src="js/systems/world.js"></script>
+  <script src="js/systems/entities.js"></script>
+  <script src="js/systems/simulation.js"></script>
+  <!-- 3. Render -->
+  <script src="js/render/projection.js"></script>
+  <script src="js/render/worldRenderer.js"></script>
+  <script src="js/render/entityRenderer.js"></script>
+  <!-- 4. UI & Main -->
+  <script src="js/ui/input.js"></script>
+  <script src="js/ui/hud.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
