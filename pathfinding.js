@@ -34,10 +34,9 @@ Game.Pathfinding = {
     const { GX, GY, TILE, COLS, ROWS, TILES } = Game.Config;
     const c = Math.floor((wx - GX) / TILE);
     const r = Math.floor((wy - GY) / TILE);
-    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return 1.1;
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return 1.0;
     const cell = Game.State.data.grid[r][c];
-    if (cell === TILES.FAST_PATH) return 2.1;
-    if (cell === TILES.PATH) return 1.5;
-    return 0.65;
+    if (cell === TILES.PATH) return 1.1625;
+    return 1.0;
   }
 };

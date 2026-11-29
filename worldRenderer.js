@@ -33,9 +33,6 @@ Game.WorldRenderer = {
         if (cell === TILES.PATH) {
           ctx.fillStyle = '#d7ccc8';
           ctx.fillRect(sx, sy, TILE, sh);
-        } else if (cell === TILES.FAST_PATH) {
-          ctx.fillStyle = '#ffd54f';
-          ctx.fillRect(sx, sy, TILE, sh);
         }
 
         ctx.strokeStyle = 'rgba(0,0,0,0.16)';

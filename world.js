@@ -28,11 +28,7 @@ Game.World = {
       s.money -= PATH_COSTS.PATH;
       s.grid[r][c] = TILES.PATH;
       Game.Audio.beep(320, 0.05);
-    } else if (s.tool === 'FAST' && cur !== TILES.FAST_PATH && s.money >= PATH_COSTS.FAST) {
-      s.money -= PATH_COSTS.FAST;
-      s.grid[r][c] = TILES.FAST_PATH;
-      Game.Audio.beep(460, 0.06);
-    } else if (s.tool === 'ERASE' && (cur === TILES.PATH || cur === TILES.FAST_PATH)) {
+    } else if (s.tool === 'ERASE' && cur === TILES.PATH) {
       s.grid[r][c] = TILES.GRASS;
       Game.Audio.beep(180, 0.05);
     }

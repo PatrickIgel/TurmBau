@@ -20,7 +20,7 @@ Game.HUD = {
 
   syncButtons() {
     const s = Game.State.data;
-    const map = { MOVE: 'toolMove', PATH: 'toolPath', FAST: 'toolFast', ERASE: 'toolErase' };
+    const map = { MOVE: 'toolMove', PATH: 'toolPath', ERASE: 'toolErase' };
     Object.values(map).forEach(id => document.getElementById(id).classList.remove('active'));
     if (map[s.tool]) document.getElementById(map[s.tool]).classList.add('active');
     document.getElementById('soundBtn').textContent = 'TON: ' + (s.sound ? 'AN' : 'AUS');

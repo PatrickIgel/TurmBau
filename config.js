@@ -17,12 +17,10 @@ Game.Config = {
   AUTO_SAVE_INTERVAL: 10,
   TILES: {
     GRASS: 0,
-    PATH: 1,
-    FAST_PATH: 2
+    PATH: 1
   },
   PATH_COSTS: {
-    PATH: 2,
-    FAST: 8
+    PATH: 2
   },
   TIERS: [
     { name: 'Sandstein', front: '#d9a05b', top: '#f5d293', val: 1 },

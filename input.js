@@ -36,7 +36,6 @@ Game.Input = {
 
     document.getElementById('toolMove').onclick = () => Game.World.setTool('MOVE');
     document.getElementById('toolPath').onclick = () => Game.World.setTool('PATH');
-    document.getElementById('toolFast').onclick = () => Game.World.setTool('FAST');
     document.getElementById('toolErase').onclick = () => Game.World.setTool('ERASE');
 
     document.getElementById('soundBtn').onclick = () => {
