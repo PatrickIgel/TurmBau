@@ -313,14 +313,11 @@ Game.Entities = {
       dx /= len;
       dy /= len;
       if (dx !== 0) p.dir = dx > 0 ? 1 : -1;
-      p.rolling = (dx < 0 && p.carryItems.length === 0);
-      const spd = baseSpd * Game.Pathfinding.getSpeedMult(p.wx, p.wy) * (p.rolling ? 1.35 : 1);
+      const spd = baseSpd * Game.Pathfinding.getSpeedMult(p.wx, p.wy);
       const nx = p.wx + dx * spd * dt;
       const ny = p.wy + dy * spd * dt;
       if (!Game.World.isBlocked(nx, p.wy)) p.wx = nx;
       if (!Game.World.isBlocked(p.wx, ny)) p.wy = ny;
-    } else {
-      p.rolling = false;
     }
 
     // 1. Steinbruch (Links): Rohsteine schlagen & aufladen
@@ -622,10 +619,8 @@ Game.Entities = {
           const vy = sy - w.wy;
           const d = Math.hypot(vx, vy);
           w.dir = vx >= 0 ? 1 : -1;
-          w.rolling = true;
 
           if (d < 8) {
-            w.rolling = false;
             const missingCount = t.grid.filter(v => !v).length;
             if (t.staged.length > 0 && missingCount > 0) {
               const take = Math.min(wCarryCap, t.staged.length, missingCount);
@@ -663,7 +658,6 @@ Game.Entities = {
           const vy = slotWy - w.wy;
           const d = Math.hypot(vx, vy);
           w.dir = vx >= 0 ? 1 : -1;
-          w.rolling = false;
 
           if (d < 6) {
             w.prog += dt * (0.95 + wBuildLvl * 0.35);

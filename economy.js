@@ -109,7 +109,6 @@ Game.Economy = {
       targetIdx: -1,
       targetStationId: null,
       targetMineKey: null,
-      rolling: false,
       stats: {
         speed:  { lvl: 1, cost: 8,  mult: 1.55 },
         carry:  { lvl: 1, cost: 12, mult: 1.75 },
@@ -149,7 +148,6 @@ Game.Economy = {
     w.targetIdx = -1;
     w.targetStationId = null;
     w.targetMineKey = null;
-    w.rolling = false;
     w.dir = 1;
 
     if (newRole === 'MINER') {

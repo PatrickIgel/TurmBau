@@ -12,7 +12,7 @@ Game.EntityRenderer = {
     return 0;
   },
 
-  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, rolling, isPlayer) {
+  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, isPlayer) {
     const { toScreen, drawBox } = Game.Projection;
     const s = toScreen(wx, wy, wz);
 
@@ -25,16 +25,6 @@ Game.EntityRenderer = {
     ctx.beginPath();
     ctx.ellipse(0, 4, 15, 7, 0, 0, Math.PI * 2);
     ctx.fill();
-
-    if (rolling) {
-      ctx.fillStyle = isPlayer ? '#6d4c41' : '#546e7a';
-      ctx.beginPath();
-      ctx.arc(0, -10, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
 
     ctx.scale(dir, 1);
     ctx.fillStyle = isPlayer ? '#5d4037' : '#455a64';
@@ -98,7 +88,7 @@ Game.EntityRenderer = {
     const actors = [...s.workers, { ...s.player, isPlayer: true }].sort((a, b) => a.wy - b.wy);
     actors.forEach(a => {
       const wz = this.getActorZ(a.wx, a.wy);
-      this.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], a.rolling, !!a.isPlayer);
+      this.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], !!a.isPlayer);
     });
 
     s.particles.forEach(pt => {

@@ -81,7 +81,7 @@ Game.State = {
         maxStaged: 25
       },
       grid: this.createInitialGrid(),
-      player: { wx: 165, wy: 285, dir: 1, carryItems: [], rolling: false },
+      player: { wx: 165, wy: 285, dir: 1, carryItems: [] },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
       nextHelperId: 1,
       workers: [],

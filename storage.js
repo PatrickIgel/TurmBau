@@ -99,8 +99,10 @@ Game.Storage = {
         s.grid = saved.grid;
       }
       if (saved.player) {
-        Object.assign(s.player, saved.player);
-        if (!Array.isArray(s.player.carryItems)) s.player.carryItems = [];
+        if (typeof saved.player.wx === 'number') s.player.wx = saved.player.wx;
+        if (typeof saved.player.wy === 'number') s.player.wy = saved.player.wy;
+        if (typeof saved.player.dir === 'number') s.player.dir = saved.player.dir;
+        s.player.carryItems = Array.isArray(saved.player.carryItems) ? saved.player.carryItems : [];
       }
       if (Array.isArray(saved.workers)) {
         const validRoles = Object.keys(Game.Config.HELPER_ROLES);
