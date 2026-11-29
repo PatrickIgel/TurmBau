@@ -12,11 +12,10 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v8',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v11',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
-  // Stationaere Helfer + Bauer (Bauarbeiter) an der Baugruppe
   HELPER_ROLES: {
     MINER: 'Steinbruch-Arbeiter',
     MASON: 'Steinmetz-Arbeiter',
@@ -27,6 +26,58 @@ Game.Config = {
   },
   CRATE_DEFAULT_CAPACITY: 4,
   CONVEYOR_SPEED: 1.35,
+  // 3 Upgrade-Stufen (0 = Basis, 1..3 = Upgrades). Zeiten werden reduziert, entfallen aber nie!
+  UPGRADE_MAX_LVL: 3,
+  TIME_MULTIPLIERS: [1.0, 0.80, 0.62, 0.45],
+  BUILDING_UPGRADES: {
+    QUARRY: {
+      title: 'Steinbruch',
+      stats: {
+        speed:  { label: 'Abbau-Geschwindigkeit', costs: [20, 45, 95],   desc: 'Reduziert die Abbauzeit (St. 1–3, min. 45% Dauer).' },
+        amount: { label: 'Abbau-Menge & Lager',   costs: [25, 55, 115],  desc: '+1 Rohstein pro Zyklus & +5 Lagerplatz pro Stufe.' }
+      }
+    },
+    MINE: {
+      title: 'Erz-Mine',
+      stats: {
+        speed:  { label: 'Förder-Geschwindigkeit', costs: [40, 90, 180],  desc: 'Reduziert die Förderzeit (St. 1–3, min. 45% Dauer).' },
+        amount: { label: 'Förder-Menge & Lager',   costs: [50, 110, 220], desc: '+1 Erz-Block pro Zyklus & +5 Lagerplatz pro Stufe.' }
+      }
+    },
+    MASON: {
+      title: 'Steinmetz-Station',
+      stats: {
+        speed:  { label: 'Bearbeitungs-Tempo',    costs: [30, 65, 130],  desc: 'Reduziert die Bearbeitungszeit (St. 1–3, min. 45% Dauer).' },
+        amount: { label: 'Menge & Station-Lager', costs: [35, 75, 150],  desc: '+1 polierter Stein pro Zyklus & +8 Lagerplatz pro Stufe.' }
+      }
+    },
+    CRUSHER: {
+      title: 'Zerkleinerungsstation',
+      stats: {
+        speed:  { label: 'Mahl-Geschwindigkeit',  costs: [45, 95, 190],  desc: 'Reduziert die Zerkleinerungszeit (St. 1–3, min. 45% Dauer).' },
+        amount: { label: 'Menge & Station-Lager', costs: [50, 110, 220], desc: '+1 Erz-Block pro Zyklus & +6 Lagerplatz pro Stufe.' }
+      }
+    },
+    REFINER: {
+      title: 'Veredlungsstation',
+      stats: {
+        speed:  { label: 'Veredlungs-Tempo',      costs: [60, 130, 260], desc: 'Reduziert die Veredlungszeit (St. 1–3, min. 45% Dauer).' },
+        amount: { label: 'Menge & Station-Lager', costs: [70, 150, 300], desc: '+1 veredelter Block pro Zyklus & +8 Lagerplatz pro Stufe.' }
+      }
+    },
+    CRATE: {
+      title: 'Lagerkiste',
+      stats: {
+        amount: { label: 'Kisten-Kapazität',      costs: [15, 35, 75],   desc: 'Erhöht die Plätze dieser Kiste (4 → 6 → 8 → 10 Plätze).' }
+      }
+    },
+    CONVEYOR: {
+      title: 'Förderband-Kette',
+      stats: {
+        speed:  { label: 'Band-Geschwindigkeit',  costs: [18, 40, 85],   desc: 'Verbessert alle zusammenhängenden Förderbänder gemeinsam (St. 1–3).' }
+      }
+    }
+  },
   BLOCK_TYPES: {
     STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1 },
     LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4 },
@@ -35,7 +86,6 @@ Game.Config = {
     GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120 },
     DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450 }
   },
-  // 5 freischaltbare Minen ganz oben am Spielfeldrand (Reihen 0-1)
   MINES: {
     LIME: {
       id: 'LIME',
@@ -112,7 +162,7 @@ Game.Config = {
       id: 'CRATE',
       name: 'Lagerkiste (1×1)',
       shortName: 'KISTE',
-      desc: '1×1 Lagerkiste (4 Plätze). Speichert abgebaute, geschliffene oder veredelte Materialien für Förderbänder.',
+      desc: '1×1 Lagerkiste (4 Plätze, erweiterbar). Speichert Materialien für Förderbänder.',
       baseCost: 10,
       mult: 1.15,
       comingSoon: false
@@ -121,7 +171,7 @@ Game.Config = {
       id: 'CONVEYOR',
       name: 'Förderband (1×1)',
       shortName: 'BAND',
-      desc: 'Transportiert Materialien vollautomatisch zwischen Kisten, Stationen und Baugruppe (Taste R zum Drehen).',
+      desc: 'Transportiert Materialien zwischen Kisten, Stationen und Baugruppe (Taste R zum Drehen).',
       baseCost: 8,
       mult: 1.1,
       comingSoon: false
@@ -154,7 +204,7 @@ Game.Config = {
       comingSoon: false
     }
   },
-  HOTBAR_SLOTS: 6,
+  HOTBAR_SLOTS: 4,
   TOWER: {
     TX: 815,
     TY: 175,

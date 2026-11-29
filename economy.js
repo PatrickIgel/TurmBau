@@ -136,6 +136,13 @@ Game.Economy = {
     const def = Game.Config.BUILD_ITEMS[itemKey];
     if (!def || def.comingSoon) return false;
 
+    if (!Array.isArray(s.hotbarSlots)) s.hotbarSlots = [null, null, null];
+    let extraSlotIdx = s.hotbarSlots.indexOf(itemKey);
+    if (extraSlotIdx === -1) {
+      extraSlotIdx = s.hotbarSlots.findIndex(k => !k || (s.inventory[k] || 0) <= 0);
+      if (extraSlotIdx === -1) return false; // Alle 3 Inventarplaetze belegt
+    }
+
     const cost = s.buildShopCosts[itemKey];
     if (s.money < cost) return false;
 
@@ -148,11 +155,8 @@ Game.Economy = {
       s.buildShopCosts[itemKey] = Math.round(cost * def.mult);
     }
 
-    const keys = Object.keys(s.inventory);
-    const slotIdx = keys.indexOf(itemKey);
-    if (slotIdx !== -1) {
-      s.selectedHotbarSlot = slotIdx;
-    }
+    s.hotbarSlots[extraSlotIdx] = itemKey;
+    s.selectedHotbarSlot = extraSlotIdx + 1;
 
     Game.Audio.beep(620, 0.08);
     Game.HUD.renderHotbar();

@@ -692,7 +692,16 @@ canvas {
 }
 
 .hotbar-slot.empty {
-  opacity: 0.45;
+  background: #263238;
+  opacity: 0.65;
+}
+
+.hotbar-hand-icon {
+  color: #ffd54f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1px;
 }
 
 .hotbar-key {

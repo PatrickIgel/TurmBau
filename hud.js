@@ -182,33 +182,51 @@ Game.HUD = {
     const box = document.getElementById('hotbarBox');
     if (!box) return;
     const s = Game.State.data;
-    const invKeys = Object.keys(s.inventory);
+    Game.World.syncHotbarSlots();
     const dirArrow = { RIGHT: '→', DOWN: '↓', LEFT: '←', UP: '↑' }[s.buildDir || 'RIGHT'] || '→';
     box.innerHTML = '';
 
     for (let i = 0; i < Game.Config.HOTBAR_SLOTS; i++) {
-      const key = invKeys[i] || null;
-      const count = key ? (s.inventory[key] || 0) : 0;
-      const def = key ? Game.Config.BUILD_ITEMS[key] : null;
       const isSelected = s.selectedHotbarSlot === i;
-
       const slot = document.createElement('button');
-      slot.className = 'hotbar-slot'
-        + (isSelected ? ' selected' : '')
-        + (count <= 0 ? ' empty' : '');
       slot.onclick = () => this.selectHotbarSlot(i);
 
-      let inner = `<span class="hotbar-key">${i + 1}</span>`;
-      if (def) {
-        const iconClass = key.toLowerCase();
-        const label = key === 'CONVEYOR' ? `${def.shortName} ${dirArrow}` : def.shortName;
-        inner += `
-          <div class="hotbar-icon ${iconClass}"></div>
-          <div class="hotbar-label">${label}</div>
-          <div class="hotbar-count">${count}</div>
+      if (i === 0) {
+        // Platz 1: Hand fuer normale Interaktion
+        slot.className = 'hotbar-slot hand-slot' + (isSelected ? ' selected' : '');
+        slot.title = 'Hand: Normale Interaktion an Stationen, Minen & Tragen';
+        slot.innerHTML = `
+          <span class="hotbar-key">1</span>
+          <div class="hotbar-hand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M10.5 2a1.5 1.5 0 0 1 1.5 1.5V11h1V4.5a1.5 1.5 0 0 1 3 0V11h1V6.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2.2a6 6 0 0 1-4.8-2.4l-2.6-3.4a1.4 1.4 0 0 1 2.1-1.8L9 14.5V3.5A1.5 1.5 0 0 1 10.5 2z"/>
+            </svg>
+          </div>
+          <div class="hotbar-label">HAND</div>
         `;
+      } else {
+        // Plaetze 2-4: Nur belegt, wenn eine Sache gekauft wurde, sonst leer
+        const key = (Array.isArray(s.hotbarSlots) && s.hotbarSlots[i - 1]) || null;
+        const count = key ? (s.inventory[key] || 0) : 0;
+        const def = (key && count > 0) ? Game.Config.BUILD_ITEMS[key] : null;
+
+        slot.className = 'hotbar-slot'
+          + (isSelected ? ' selected' : '')
+          + (!def ? ' empty' : '');
+
+        let inner = `<span class="hotbar-key">${i + 1}</span>`;
+        if (def) {
+          const iconClass = key.toLowerCase();
+          const label = key === 'CONVEYOR' ? `${def.shortName} ${dirArrow}` : def.shortName;
+          inner += `
+            <div class="hotbar-icon ${iconClass}"></div>
+            <div class="hotbar-label">${label}</div>
+            <div class="hotbar-count">${count}</div>
+          `;
+        }
+        slot.innerHTML = inner;
       }
-      slot.innerHTML = inner;
+
       box.appendChild(slot);
     }
   },
@@ -292,11 +310,18 @@ Game.HUD = {
         </div>
       `;
 
+      const slotsFull = Array.isArray(s.hotbarSlots)
+        && !s.hotbarSlots.includes(key)
+        && s.hotbarSlots.every(k => k && (s.inventory[k] || 0) > 0);
+
       const btn = document.createElement('button');
       btn.className = 'shop-buy-btn';
       if (item.comingSoon) {
         btn.disabled = true;
         btn.textContent = 'DEMNÄCHST VERFÜGBAR';
+      } else if (slotsFull) {
+        btn.disabled = true;
+        btn.textContent = 'INVENTAR VOLL (3/3)';
       } else {
         btn.dataset.buildItemKey = key;
         btn.dataset.buildItemCost = cost;
@@ -524,7 +549,8 @@ Game.HUD = {
 
     const placeBtn = document.getElementById('placeBtn');
     if (placeBtn) {
-      const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
+      const isHand = s.selectedHotbarSlot === 0;
+      const hasBlock = isHand && s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
       const canPlaceBlock = hasBlock && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
       const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
       const canPlaceBuild = Boolean(preview && preview.valid);
@@ -548,7 +574,11 @@ Game.HUD = {
     if (buildModal && !buildModal.classList.contains('hidden')) {
       buildModal.querySelectorAll('.shop-buy-btn[data-build-item-cost]').forEach(btn => {
         const cost = Number(btn.dataset.buildItemCost) || 0;
-        btn.disabled = s.money < cost;
+        const key = btn.dataset.buildItemKey;
+        const slotsFull = Array.isArray(s.hotbarSlots)
+          && !s.hotbarSlots.includes(key)
+          && s.hotbarSlots.every(k => k && (s.inventory[k] || 0) > 0);
+        btn.disabled = slotsFull || s.money < cost;
       });
     }
 

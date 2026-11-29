@@ -114,23 +114,29 @@ Game.Entities = {
     const s = Game.State.data;
     const p = s.player;
 
-    const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
-    if (blockItemIdx !== -1) {
-      const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
-      if (slot) {
-        const { TX, TY, BS } = Game.Config.TOWER;
-        const wx = TX + slot.gx * BS + BS / 2;
-        const wy = TY + slot.gz * BS + BS / 2;
-        const item = p.carryItems[blockItemIdx];
-        if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
-          p.carryItems.splice(blockItemIdx, 1);
-          return true;
-        }
+    // 1. Wenn ein gekaufter Gegenstand (Platz 2-4) ausgewaehlt ist -> diesen platzieren
+    if (Game.World.getSelectedInventoryKey()) {
+      if (Game.World.placeSelectedInventoryItem()) {
+        return true;
       }
     }
 
-    if (Game.World.placeSelectedInventoryItem()) {
-      return true;
+    // 2. Mit der Hand (Platz 1): Getragene Bausteine auf der Baugruppe platzieren
+    if (s.selectedHotbarSlot === 0) {
+      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
+      if (blockItemIdx !== -1) {
+        const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
+        if (slot) {
+          const { TX, TY, BS } = Game.Config.TOWER;
+          const wx = TX + slot.gx * BS + BS / 2;
+          const wy = TY + slot.gz * BS + BS / 2;
+          const item = p.carryItems[blockItemIdx];
+          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
+            p.carryItems.splice(blockItemIdx, 1);
+            return true;
+          }
+        }
+      }
     }
 
     return false;
@@ -332,8 +338,10 @@ Game.Entities = {
       if (!Game.World.isBlocked(p.wx, ny)) p.wy = ny;
     }
 
-    // 1. Steinbruch (Links): Rohsteine schlagen & aufladen
-    if (p.wx < 155 && p.wy > 45) {
+    const isHandActive = s.selectedHotbarSlot === 0;
+
+    // 1. Steinbruch (Links): Mit der Hand Rohsteine schlagen & aufladen
+    if (isHandActive && p.wx < 155 && p.wy > 45) {
       if (q.rawStored < q.max) {
         const qUpgs = q.upgrades || { speed: 0, amount: 0 };
         const spdFactor = Game.Economy.getSpeedFactor(qUpgs.speed || 0);
@@ -351,8 +359,8 @@ Game.Entities = {
       }
     }
 
-    // 2. Freigeschaltete Minen am oberen Spielfeldrand: Erz-Bloecke abbauen & aufnehmen
-    const nearMine = Game.World.getMineAt(p.wx, p.wy, 16);
+    // 2. Freigeschaltete Minen am oberen Spielfeldrand: Mit der Hand Erz-Bloecke abbauen & aufnehmen
+    const nearMine = isHandActive ? Game.World.getMineAt(p.wx, p.wy, 16) : null;
     if (nearMine && nearMine.state.unlocked) {
       const { key, def, state: mState } = nearMine;
       if (mState.stored < mState.max) {
@@ -403,7 +411,7 @@ Game.Entities = {
         }
       }
 
-      while (p.carryItems.length < maxCarry && activeCrusher.dustStored.length > 0) {
+      while (isHandActive && p.carryItems.length < maxCarry && activeCrusher.dustStored.length > 0) {
         const mat = activeCrusher.dustStored.shift();
         p.carryItems.push({ kind: 'DUST_BASKET', mat });
       }
@@ -448,7 +456,7 @@ Game.Entities = {
         }
       }
 
-      while (p.carryItems.length < maxCarry && activeRefiner.refinedStored.length > 0) {
+      while (isHandActive && p.carryItems.length < maxCarry && activeRefiner.refinedStored.length > 0) {
         const blockType = activeRefiner.refinedStored.shift();
         p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType });
       }
@@ -482,7 +490,7 @@ Game.Entities = {
         }
       }
 
-      if (p.wx >= b.cx + 4) {
+      if (isHandActive && p.wx >= b.cx + 4) {
         while (p.carryItems.length < maxCarry && activeMason.cutStored > 0) {
           activeMason.cutStored--;
           p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType: 'STONE' });
@@ -502,7 +510,7 @@ Game.Entities = {
             crate.items.push(p.carryItems.shift());
           }
           Game.Audio.beep(310, 0.04);
-        } else if (p.carryItems.length === 0 && crate.items.length > 0) {
+        } else if (isHandActive && p.carryItems.length === 0 && crate.items.length > 0) {
           while (p.carryItems.length < maxCarry && crate.items.length > 0) {
             p.carryItems.push(crate.items.shift());
           }
@@ -511,8 +519,8 @@ Game.Entities = {
       }
     }
 
-    // 7. Ablage vor der Baugruppe
-    if (p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {
+    // 7. Ablage vor der Baugruppe: Mit der Hand angelieferte Bausteine aufnehmen
+    if (isHandActive && p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {
       while (p.carryItems.length < maxCarry && t.staged.length > 0) {
         const blockType = t.staged.shift();
         p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType });

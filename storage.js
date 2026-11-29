@@ -27,6 +27,7 @@ Game.Storage = {
         buildShopCosts: s.buildShopCosts,
         inventory: s.inventory,
         inventoryCosts: s.inventoryCosts,
+        hotbarSlots: s.hotbarSlots,
         selectedHotbarSlot: s.selectedHotbarSlot,
         tower: s.tower,
         grid: s.grid,
@@ -49,7 +50,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || ![8, 9, 10].includes(saved.version)) return false;
+      if (!saved || ![8, 9, 10, 11].includes(saved.version)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -62,7 +63,7 @@ Game.Storage = {
       s.nextCrateId = Number(saved.nextCrateId) || 1;
       s.nextConveyorId = Number(saved.nextConveyorId) || 1;
       s.buildDir = saved.buildDir || 'RIGHT';
-      s.selectedHotbarSlot = Number(saved.selectedHotbarSlot) || 0;
+      s.selectedHotbarSlot = Math.max(0, Math.min(Game.Config.HOTBAR_SLOTS - 1, Number(saved.selectedHotbarSlot) || 0));
 
       if (saved.quarry) {
         Object.assign(s.quarry, saved.quarry);
@@ -112,6 +113,13 @@ Game.Storage = {
       if (saved.buildShopCosts) Object.assign(s.buildShopCosts, saved.buildShopCosts);
       if (saved.inventory) Object.assign(s.inventory, saved.inventory);
       if (saved.inventoryCosts) Object.assign(s.inventoryCosts, saved.inventoryCosts);
+      if (Array.isArray(saved.hotbarSlots) && saved.hotbarSlots.length === 3) {
+        s.hotbarSlots = saved.hotbarSlots.map(k => (k && (s.inventory[k] || 0) > 0) ? k : null);
+      } else {
+        const ownedKeys = Object.keys(s.inventory).filter(k => (s.inventory[k] || 0) > 0).slice(0, 3);
+        s.hotbarSlots = [ownedKeys[0] || null, ownedKeys[1] || null, ownedKeys[2] || null];
+        s.selectedHotbarSlot = 0;
+      }
 
       if (saved.tower) {
         if (Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {

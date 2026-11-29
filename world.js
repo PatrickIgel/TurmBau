@@ -149,10 +149,35 @@ Game.World = {
     return null;
   },
 
+  syncHotbarSlots() {
+    const s = Game.State.data;
+    if (!Array.isArray(s.hotbarSlots)) s.hotbarSlots = [null, null, null];
+    for (let i = 0; i < 3; i++) {
+      const k = s.hotbarSlots[i];
+      if (k && (s.inventory[k] || 0) <= 0) {
+        s.hotbarSlots[i] = null;
+      }
+    }
+    for (const k of Object.keys(s.inventory)) {
+      if ((s.inventory[k] || 0) > 0 && !s.hotbarSlots.includes(k)) {
+        const freeIdx = s.hotbarSlots.findIndex(x => !x);
+        if (freeIdx !== -1) s.hotbarSlots[freeIdx] = k;
+      }
+    }
+    if (s.selectedHotbarSlot > 0) {
+      const activeKey = s.hotbarSlots[s.selectedHotbarSlot - 1];
+      if (!activeKey || (s.inventory[activeKey] || 0) <= 0) {
+        s.selectedHotbarSlot = 0; // Automatisch zurueck zur Hand, wenn Platz leer ist
+      }
+    }
+  },
+
   getSelectedInventoryKey() {
     const s = Game.State.data;
-    const keys = Object.keys(s.inventory);
-    const key = keys[s.selectedHotbarSlot] || null;
+    // Platz 1 (Index 0) ist die Hand -> kein Bau-Gegenstand ausgewaehlt
+    if (s.selectedHotbarSlot === 0) return null;
+    if (!Array.isArray(s.hotbarSlots)) return null;
+    const key = s.hotbarSlots[s.selectedHotbarSlot - 1] || null;
     if (!key || (s.inventory[key] || 0) <= 0) return null;
     return key;
   },
@@ -230,6 +255,7 @@ Game.World = {
       if (!s.pathCosts) s.pathCosts = {};
       s.pathCosts[`${preview.r},${preview.c}`] = paidCost;
       s.inventory.PATH--;
+      this.syncHotbarSlots();
       Game.Audio.beep(320, 0.05);
       Game.HUD.renderHotbar();
       return true;
@@ -246,6 +272,7 @@ Game.World = {
         upgrades: { amount: 0 }
       });
       s.inventory.CRATE--;
+      this.syncHotbarSlots();
       Game.Audio.beep(380, 0.06);
       Game.HUD.renderHotbar();
       Game.Storage.save();
@@ -278,6 +305,7 @@ Game.World = {
       }
 
       s.inventory.CONVEYOR--;
+      this.syncHotbarSlots();
       Game.Audio.beep(440, 0.06);
       Game.HUD.renderHotbar();
       Game.Storage.save();
@@ -330,6 +358,7 @@ Game.World = {
         });
       }
       s.inventory[key]--;
+      this.syncHotbarSlots();
       Game.Audio.beep(420, 0.08);
       Game.HUD.renderHotbar();
       Game.Storage.save();
@@ -509,9 +538,9 @@ Game.World = {
     if (!Array.isArray(s.inventoryCosts.CONVEYOR)) s.inventoryCosts.CONVEYOR = [];
     s.inventoryCosts.CONVEYOR.push(removed.paidCost || Game.Config.BUILD_ITEMS.CONVEYOR.baseCost);
 
-    const invKeys = Object.keys(s.inventory);
-    const bandSlot = invKeys.indexOf('CONVEYOR');
-    if (bandSlot !== -1) s.selectedHotbarSlot = bandSlot;
+    this.syncHotbarSlots();
+    const bandSlot = s.hotbarSlots.indexOf('CONVEYOR');
+    if (bandSlot !== -1) s.selectedHotbarSlot = bandSlot + 1;
 
     s.inspectedTarget = null;
     Game.Audio.beep(360, 0.06);

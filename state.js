@@ -33,7 +33,7 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 10,
+      version: 11,
       money: 25,
       floor: 1,
       placedInFloor: 0,
@@ -76,21 +76,22 @@ Game.State = {
       },
       inventory: {
         PATH: 0,
-        CRATE: 2,
-        CONVEYOR: 4,
+        CRATE: 0,
+        CONVEYOR: 0,
         MASON: 0,
         CRUSHER: 0,
         REFINER: 0
       },
       inventoryCosts: {
         PATH: [],
-        CRATE: [10, 10],
-        CONVEYOR: [8, 8, 8, 8],
+        CRATE: [],
+        CONVEYOR: [],
         MASON: [],
         CRUSHER: [],
         REFINER: []
       },
-      selectedHotbarSlot: 1,
+      hotbarSlots: [null, null, null],
+      selectedHotbarSlot: 0,
       tower: {
         grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(null),
         staged: [],
