@@ -22,9 +22,11 @@ Game.Storage = {
         nextCrateId: s.nextCrateId,
         conveyors: s.conveyors,
         nextConveyorId: s.nextConveyorId,
+        pathCosts: s.pathCosts,
         buildDir: s.buildDir,
         buildShopCosts: s.buildShopCosts,
         inventory: s.inventory,
+        inventoryCosts: s.inventoryCosts,
         selectedHotbarSlot: s.selectedHotbarSlot,
         tower: s.tower,
         grid: s.grid,
@@ -47,7 +49,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 8) return false;
+      if (!saved || (saved.version !== 8 && saved.version !== 9)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -83,8 +85,12 @@ Game.Storage = {
       if (Array.isArray(saved.conveyors)) {
         s.conveyors = saved.conveyors;
       }
+      if (saved.pathCosts && typeof saved.pathCosts === 'object') {
+        s.pathCosts = saved.pathCosts;
+      }
       if (saved.buildShopCosts) Object.assign(s.buildShopCosts, saved.buildShopCosts);
       if (saved.inventory) Object.assign(s.inventory, saved.inventory);
+      if (saved.inventoryCosts) Object.assign(s.inventoryCosts, saved.inventoryCosts);
 
       if (saved.tower) {
         if (Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
@@ -109,6 +115,7 @@ Game.Storage = {
         s.workers = saved.workers
           .filter(w => validRoles.includes(w.role))
           .map(w => {
+            delete w.rolling;
             if (!Array.isArray(w.carryItems)) w.carryItems = [];
             if (w.stats) {
               if (!w.stats.speed)  w.stats.speed  = { lvl: 1, cost: 8,  mult: 1.55 };

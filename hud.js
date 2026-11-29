@@ -5,37 +5,55 @@ Game.HUD = {
   helperTab: 'HIRE',
   selectedHelperId: null,
 
-  openHelperModal() {
+  closeAllModals() {
+    this.closeSettingsModal();
+    this.closeHelperModal();
     this.closeBuildModal();
     this.closeResourceModal();
+  },
+
+  openSettingsModal() {
+    this.closeAllModals();
+    this.syncButtons();
+    document.getElementById('settingsModal').classList.remove('hidden');
+  },
+
+  closeSettingsModal() {
+    const el = document.getElementById('settingsModal');
+    if (el) el.classList.add('hidden');
+  },
+
+  openHelperModal() {
+    this.closeAllModals();
     document.getElementById('helperModal').classList.remove('hidden');
     this.renderHelperModal();
   },
 
   closeHelperModal() {
-    document.getElementById('helperModal').classList.add('hidden');
+    const el = document.getElementById('helperModal');
+    if (el) el.classList.add('hidden');
   },
 
   openBuildModal() {
-    this.closeHelperModal();
-    this.closeResourceModal();
+    this.closeAllModals();
     document.getElementById('buildModal').classList.remove('hidden');
     this.renderBuildModal();
   },
 
   closeBuildModal() {
-    document.getElementById('buildModal').classList.add('hidden');
+    const el = document.getElementById('buildModal');
+    if (el) el.classList.add('hidden');
   },
 
   openResourceModal() {
-    this.closeHelperModal();
-    this.closeBuildModal();
+    this.closeAllModals();
     document.getElementById('resourceModal').classList.remove('hidden');
     this.renderResourceModal();
   },
 
   closeResourceModal() {
-    document.getElementById('resourceModal').classList.add('hidden');
+    const el = document.getElementById('resourceModal');
+    if (el) el.classList.add('hidden');
   },
 
   setHelperTab(tab) {
@@ -323,10 +341,10 @@ Game.HUD = {
 
   syncButtons() {
     const s = Game.State.data;
-    const map = { MOVE: 'toolMove', ERASE: 'toolErase' };
-    Object.values(map).forEach(id => document.getElementById(id).classList.remove('active'));
-    if (map[s.tool]) document.getElementById(map[s.tool]).classList.add('active');
-    document.getElementById('soundBtn').textContent = 'TON: ' + (s.sound ? 'AN' : 'AUS');
+    const soundBtn = document.getElementById('soundBtn');
+    if (soundBtn) {
+      soundBtn.textContent = 'TON: ' + (s.sound ? 'AN' : 'AUS');
+    }
   },
 
   update(dt) {
@@ -340,6 +358,9 @@ Game.HUD = {
     const totalMasonCut = s.masonStations.reduce((sum, st) => sum + st.cutStored, 0);
     const totalMasonMax = s.masonStations.reduce((sum, st) => sum + st.max, 0);
 
+    const totalCrusherDust = s.crusherStations.reduce((sum, st) => sum + st.dustStored.length, 0);
+    const totalCrusherMax = s.crusherStations.reduce((sum, st) => sum + st.max, 0);
+
     const totalRefined = s.refinerStations.reduce((sum, st) => sum + st.refinedStored.length, 0);
     const totalRefinerMax = s.refinerStations.reduce((sum, st) => sum + st.max, 0);
 
@@ -350,6 +371,7 @@ Game.HUD = {
     document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
     document.getElementById('masonRawTxt').textContent = `${totalMasonRaw}/${totalMasonMax}`;
     document.getElementById('cutTxt').textContent = `${totalMasonCut}/${totalMasonMax}`;
+    document.getElementById('crusherTxt').textContent = `${totalCrusherDust}/${totalCrusherMax}`;
     document.getElementById('refinerTxt').textContent = `${totalRefined}/${totalRefinerMax}`;
     document.getElementById('helperCountTxt').textContent = s.workers.length;
     document.getElementById('tabHelperCount').textContent = s.workers.length;
@@ -358,6 +380,18 @@ Game.HUD = {
     document.querySelectorAll('.upg-btn').forEach((b, i) => {
       if (upgs[i]) b.disabled = s.money < upgs[i].cost;
     });
+
+    // Verkaufen-Button unten rechts aktualisieren, sobald auf ein Gebaeude/Element geschaut wird
+    const sellBtn = document.getElementById('sellBtn');
+    if (sellBtn) {
+      const sellTarget = Game.World.getLookedAtSellable();
+      if (sellTarget) {
+        sellBtn.classList.remove('hidden');
+        sellBtn.innerHTML = `VERKAUFEN<br><small>+${sellTarget.refund} EUR</small>`;
+      } else {
+        sellBtn.classList.add('hidden');
+      }
+    }
 
     const placeBtn = document.getElementById('placeBtn');
     if (placeBtn) {

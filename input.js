@@ -2,7 +2,6 @@ window.Game = window.Game || {};
 
 Game.Input = {
   keys: {},
-  painting: false,
 
   triggerAction() {
     const p = Game.State.data.player;
@@ -48,9 +47,7 @@ Game.Input = {
         Game.HUD.selectHotbarSlot(Number(e.key) - 1);
       }
       if (e.key === 'Escape') {
-        Game.HUD.closeHelperModal();
-        Game.HUD.closeBuildModal();
-        Game.HUD.closeResourceModal();
+        Game.HUD.closeAllModals();
       }
     });
 
@@ -70,6 +67,11 @@ Game.Input = {
       btn.addEventListener('pointerleave', set(false));
     });
 
+    document.getElementById('sellBtn').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      Game.World.sellLookedAtStructure();
+    });
+
     document.getElementById('actBtn').addEventListener('pointerdown', e => {
       e.preventDefault();
       this.triggerAction();
@@ -80,8 +82,8 @@ Game.Input = {
       Game.Entities.placeClick();
     });
 
-    document.getElementById('toolMove').onclick = () => Game.World.setTool('MOVE');
-    document.getElementById('toolErase').onclick = () => Game.World.setTool('ERASE');
+    document.getElementById('settingsBtn').onclick = () => Game.HUD.openSettingsModal();
+    document.getElementById('closeSettingsModal').onclick = () => Game.HUD.closeSettingsModal();
 
     document.getElementById('helperShopBtn').onclick = () => Game.HUD.openHelperModal();
     document.getElementById('closeHelperModal').onclick = () => Game.HUD.closeHelperModal();
@@ -108,17 +110,11 @@ Game.Input = {
 
     document.getElementById('resetBtn').onclick = () => {
       Game.Storage.clear();
+      Game.HUD.closeSettingsModal();
     };
 
     canvas.addEventListener('pointerdown', e => {
-      this.painting = true;
       this.handlePointer(canvas, e, true);
-    });
-    canvas.addEventListener('pointermove', e => {
-      if (this.painting) this.handlePointer(canvas, e, false);
-    });
-    window.addEventListener('pointerup', () => {
-      this.painting = false;
     });
   },
 

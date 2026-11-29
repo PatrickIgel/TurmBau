@@ -71,6 +71,9 @@ Game.Economy = {
 
     s.money -= cost;
     s.inventory[itemKey] = (s.inventory[itemKey] || 0) + 1;
+    if (!Array.isArray(s.inventoryCosts[itemKey])) s.inventoryCosts[itemKey] = [];
+    s.inventoryCosts[itemKey].push(cost);
+
     if (def.mult > 1) {
       s.buildShopCosts[itemKey] = Math.round(cost * def.mult);
     }
@@ -132,7 +135,6 @@ Game.Economy = {
     const w = s.workers.find(item => item.id === helperId);
     if (!w || w.role === newRole || !Game.Config.HELPER_ROLES[newRole]) return false;
 
-    // Falls der Bauer noch Bausteine traegt, zurueck in die Baugruppen-Ablage legen
     if (Array.isArray(w.carryItems) && w.carryItems.length > 0) {
       for (const it of w.carryItems) {
         if (it.kind === 'PLACEABLE_BLOCK') {

@@ -32,12 +32,12 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 8,
+      version: 9,
       money: 25,
       floor: 1,
       placedInFloor: 0,
       sound: true,
-      tool: 'MOVE',
+      inspectedTarget: null,
       quarry: { rawStored: 3, max: 25, progress: 0 },
       mines: this.createDefaultMines(),
       masonStations: [
@@ -51,12 +51,13 @@ Game.State = {
       ],
       nextStationId: 2,
       crates: [
-        { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [] },
-        { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [] }
+        { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10 },
+        { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10 }
       ],
       nextCrateId: 3,
       conveyors: [],
       nextConveyorId: 1,
+      pathCosts: {},
       buildDir: 'RIGHT',
       buildShopCosts: {
         PATH: Game.Config.BUILD_ITEMS.PATH.baseCost,
@@ -73,6 +74,14 @@ Game.State = {
         MASON: 0,
         CRUSHER: 0,
         REFINER: 0
+      },
+      inventoryCosts: {
+        PATH: [],
+        CRATE: [10, 10],
+        CONVEYOR: [8, 8, 8, 8],
+        MASON: [],
+        CRUSHER: [],
+        REFINER: []
       },
       selectedHotbarSlot: 1,
       tower: {

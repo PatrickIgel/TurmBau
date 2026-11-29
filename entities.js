@@ -133,21 +133,18 @@ Game.Entities = {
     };
   },
 
-  // Prueft, ob eine Lagerkiste direkt an eine Quelle/Station angrenzt, und zieht automatisch produzierte Materialien ein
   autoFillCratesFromSources() {
     const s = Game.State.data;
     for (const crate of s.crates) {
       if (crate.items.length >= crate.capacity) continue;
       const pos = this.getCellCenter(crate.r, crate.c);
 
-      // 1. Steinbruch (links neben c=0)
       if (crate.c === 0 && crate.r >= 2 && crate.r <= 21 && s.quarry.rawStored > 0) {
         s.quarry.rawStored--;
         crate.items.push({ kind: 'RAW' });
         continue;
       }
 
-      // 2. Freigeschaltete Minen (direkt darunter r=2 oder benachbart)
       const nearMine = Game.World.getMineAt(pos.wx, pos.wy, 22);
       if (nearMine && nearMine.state.unlocked && nearMine.state.stored > 0) {
         nearMine.state.stored--;
@@ -155,7 +152,6 @@ Game.Entities = {
         continue;
       }
 
-      // 3. Zerkleinerungsstationen (fertige Staub-Koerbe)
       const nearCrusher = Game.World.getCrusherAt(pos.wx, pos.wy, 20);
       if (nearCrusher && nearCrusher.dustStored.length > 0) {
         const mat = nearCrusher.dustStored.shift();
@@ -163,7 +159,6 @@ Game.Entities = {
         continue;
       }
 
-      // 4. Veredlungsstationen (fertige edle Bloecke)
       const nearRefiner = Game.World.getRefinerAt(pos.wx, pos.wy, 20);
       if (nearRefiner && nearRefiner.refinedStored.length > 0) {
         const blockType = nearRefiner.refinedStored.shift();
@@ -171,7 +166,6 @@ Game.Entities = {
         continue;
       }
 
-      // 5. Steinmetz-Stationen (fertige polierte Steine)
       const nearMason = Game.World.getMasonAt(pos.wx, pos.wy, 20);
       if (nearMason && nearMason.cutStored > 0) {
         nearMason.cutStored--;
@@ -181,13 +175,11 @@ Game.Entities = {
     }
   },
 
-  // Versucht ein Item vom Foerderband an die Zielzelle (Kiste, naechstes Band, Station oder Baugruppe-Ablage) zu uebergeben
   tryDeliverConveyorItem(cv, nextR, nextC) {
     const s = Game.State.data;
     const item = cv.item;
     if (!item) return false;
 
-    // 1. Ziel ist eine Lagerkiste
     const targetCrate = Game.World.getCrateAtCell(nextR, nextC);
     if (targetCrate && targetCrate.items.length < targetCrate.capacity) {
       targetCrate.items.push(item);
@@ -196,7 +188,6 @@ Game.Entities = {
       return true;
     }
 
-    // 2. Ziel ist ein weiteres Foerderband
     const targetConv = Game.World.getConveyorAtCell(nextR, nextC);
     if (targetConv && !targetConv.item) {
       targetConv.item = item;
@@ -209,7 +200,6 @@ Game.Entities = {
     const { COLS, ROWS } = Game.Config;
     const targetPos = this.getCellCenter(nextR, nextC);
 
-    // 3. Ziel ist die Baugruppen-Ablage (rechts neben dem Raster, c >= COLS)
     if (nextC >= COLS && item.kind === 'PLACEABLE_BLOCK' && s.tower.staged.length < s.tower.maxStaged) {
       s.tower.staged.push(item.blockType || 'STONE');
       cv.item = null;
@@ -219,7 +209,6 @@ Game.Entities = {
 
     if (nextR < 0 || nextR >= ROWS || nextC < 0 || nextC >= COLS) return false;
 
-    // 4. Ziel ist eine Steinmetz-Station (nimmt Rohsteine an)
     const masonSt = Game.World.getMasonAt(targetPos.wx, targetPos.wy, 4);
     if (masonSt && item.kind === 'RAW' && masonSt.rawInput < masonSt.max) {
       masonSt.rawInput++;
@@ -228,7 +217,6 @@ Game.Entities = {
       return true;
     }
 
-    // 5. Ziel ist eine Zerkleinerungsstation (nimmt Erz-Bloecke an)
     const crusherSt = Game.World.getCrusherAt(targetPos.wx, targetPos.wy, 4);
     if (crusherSt && item.kind === 'ORE_BLOCK' && crusherSt.oreQueue.length < crusherSt.max) {
       crusherSt.oreQueue.push(item.mat);
@@ -237,7 +225,6 @@ Game.Entities = {
       return true;
     }
 
-    // 6. Ziel ist eine Veredlungsstation (nimmt polierte Steine & Staub-Koerbe an)
     const refinerSt = Game.World.getRefinerAt(targetPos.wx, targetPos.wy, 4);
     if (refinerSt) {
       if (item.kind === 'PLACEABLE_BLOCK' && item.blockType === 'STONE' && refinerSt.stoneInput < refinerSt.max) {
@@ -267,10 +254,8 @@ Game.Entities = {
       UP:    [-1, 0]
     };
 
-    // 1. Lagerkisten befuellen sich automatisch aus direkt angrenzenden Quellen/Stationen
     this.autoFillCratesFromSources();
 
-    // 2. Leere Foerderbaender ziehen Items aus der Kiste hinter ihrer Laufrichtung
     for (const cv of s.conveyors) {
       if (cv.item) continue;
       const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
@@ -283,7 +268,6 @@ Game.Entities = {
       }
     }
 
-    // 3. Items auf den Foerderbaendern bewegen und an Zielzelle uebergeben
     for (const cv of s.conveyors) {
       if (!cv.item) continue;
       cv.progress += dt * speed;
@@ -309,6 +293,7 @@ Game.Entities = {
     if (keys['ArrowDown'] || keys['s'] || keys['S']) dy += 1;
 
     if (dx !== 0 || dy !== 0) {
+      s.inspectedTarget = null;
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
@@ -483,7 +468,6 @@ Game.Entities = {
     }
   },
 
-  // Stationaere Helfer an den Stationen + Bauer (Bauarbeiter) an der Baugruppe
   updateWorkers(dt) {
     const s = Game.State.data;
     const q = s.quarry;
@@ -601,7 +585,6 @@ Game.Entities = {
           }
         }
       } else if (w.role === 'BUILDER') {
-        // Bauer (Bauarbeiter): nimmt Bausteine aus der Baugruppen-Ablage und baut sie in das 8x8 Raster ein
         if (!w.task || w.task === 'IDLE') {
           if (w.carryItems.length > 0) {
             const nextIdx = t.grid.findIndex(v => !v);

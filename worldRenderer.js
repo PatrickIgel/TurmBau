@@ -170,7 +170,6 @@ Game.WorldRenderer = {
       ctx.fillStyle = '#80deea';
       ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x, crLabel.y);
 
-      // Links: Erz-Warteschlange
       for (let i = 0; i < cr.oreQueue.length; i++) {
         const mDef = MINES[cr.oreQueue[i]];
         const col = i % 2;
@@ -179,7 +178,6 @@ Game.WorldRenderer = {
         drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, mDef ? mDef.front : '#607d8b', mDef ? mDef.top : '#b0bec5');
       }
 
-      // Rechts: Fertige Staub-Koerbe
       for (let i = 0; i < cr.dustStored.length; i++) {
         const mDef = MINES[cr.dustStored[i]];
         const col = i % 2;
@@ -209,7 +207,6 @@ Game.WorldRenderer = {
       ctx.fillStyle = '#ea80fc';
       ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x, rfLabel.y);
 
-      // Links oben: Polierte Steine; Links unten: Staub-Koerbe
       for (let i = 0; i < Math.min(4, rf.stoneInput); i++) {
         const col = i % 2;
         const row = Math.floor(i / 2);
@@ -222,7 +219,6 @@ Game.WorldRenderer = {
         drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 36 + row * 13, 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
       }
 
-      // Rechts: Fertige edle Bloecke
       for (let i = 0; i < rf.refinedStored.length; i++) {
         const bDef = BLOCK_TYPES[rf.refinedStored[i]] || stoneDef;
         const col = i % 2;
@@ -267,6 +263,20 @@ Game.WorldRenderer = {
         ctx.fillStyle = '#ffd54f';
         ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, st.progress), 5);
       }
+    }
+
+    // Hervorhebung fuer anvisiertes / betrachtetes Gebaeude zum Verkaufen
+    const sellTarget = Game.World.getLookedAtSellable();
+    if (sellTarget) {
+      const sx = OX + GX + sellTarget.c * TILE;
+      const sy = OY + (GY + sellTarget.r * TILE) * YSCALE;
+      const sw = sellTarget.w * TILE;
+      const sh = sellTarget.h * TILE * YSCALE;
+      ctx.fillStyle = 'rgba(255, 152, 0, 0.22)';
+      ctx.fillRect(sx, sy, sw, sh);
+      ctx.strokeStyle = '#ff9800';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(sx, sy, sw, sh);
     }
 
     // 9. Ablage-Palette vor der Baugruppe
