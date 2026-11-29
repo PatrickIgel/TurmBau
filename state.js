@@ -24,7 +24,8 @@ Game.State = {
         unlocked: false,
         stored: 0,
         max: 15,
-        progress: 0
+        progress: 0,
+        upgrades: { speed: 0, amount: 0 }
       };
     }
     return mines;
@@ -32,27 +33,33 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 9,
+      version: 10,
       money: 25,
       floor: 1,
       placedInFloor: 0,
       sound: true,
       inspectedTarget: null,
-      quarry: { rawStored: 3, max: 25, progress: 0 },
+      activeUpgradeModalTarget: null,
+      quarry: {
+        rawStored: 3,
+        max: 25,
+        progress: 0,
+        upgrades: { speed: 0, amount: 0 }
+      },
       mines: this.createDefaultMines(),
       masonStations: [
-        { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0 }
+        { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0, upgrades: { speed: 0, amount: 0 } }
       ],
       crusherStations: [
-        { id: 1, c: 4, r: 3, oreQueue: [], dustStored: [], max: 20, progress: 0 }
+        { id: 1, c: 4, r: 3, oreQueue: [], dustStored: [], max: 20, progress: 0, upgrades: { speed: 0, amount: 0 } }
       ],
       refinerStations: [
-        { id: 1, c: 13, r: 3, stoneInput: 0, dustQueue: [], refinedStored: [], max: 25, progress: 0 }
+        { id: 1, c: 13, r: 3, stoneInput: 0, dustQueue: [], refinedStored: [], max: 25, progress: 0, upgrades: { speed: 0, amount: 0 } }
       ],
       nextStationId: 2,
       crates: [
-        { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10 },
-        { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10 }
+        { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10, upgrades: { amount: 0 } },
+        { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10, upgrades: { amount: 0 } }
       ],
       nextCrateId: 3,
       conveyors: [],

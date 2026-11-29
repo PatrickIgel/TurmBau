@@ -10,6 +10,114 @@ Game.HUD = {
     this.closeHelperModal();
     this.closeBuildModal();
     this.closeResourceModal();
+    this.closeUpgradeModal();
+  },
+
+  openUpgradeModal() {
+    const target = Game.World.getLookedAtUpgradeable();
+    if (!target) return;
+    this.closeAllModals();
+    Game.State.data.activeUpgradeModalTarget = target;
+    document.getElementById('upgradeModal').classList.remove('hidden');
+    this.renderUpgradeModal();
+  },
+
+  closeUpgradeModal() {
+    const el = document.getElementById('upgradeModal');
+    if (el) el.classList.add('hidden');
+    if (Game.State.data) {
+      Game.State.data.activeUpgradeModalTarget = null;
+    }
+  },
+
+  renderUpgradeModal() {
+    const s = Game.State.data;
+    const body = document.getElementById('upgradeModalBody');
+    const titleEl = document.getElementById('upgradeModalTitle');
+    if (!body || !titleEl) return;
+
+    const target = s.activeUpgradeModalTarget || Game.World.getLookedAtUpgradeable();
+    if (!target) {
+      this.closeUpgradeModal();
+      return;
+    }
+
+    // Falls Foerderband-Kette, aktiven Ketten-Stand neu berechnen
+    if (target.kind === 'CONVEYOR' && target.ref) {
+      target.chain = Game.World.getConnectedConveyorChain(target.ref);
+      target.label = `Förderband-Kette (${target.chain.length} Bänder)`;
+    }
+
+    const def = Game.Config.BUILDING_UPGRADES[target.kind];
+    if (!def) return;
+
+    titleEl.textContent = `${target.label.toUpperCase()} — UPGRADES (MAX. ST. 3)`;
+    body.innerHTML = '';
+
+    if (target.kind === 'CONVEYOR') {
+      const note = document.createElement('div');
+      note.className = 'upgrade-chain-note';
+      note.innerHTML = `Alle <strong>${target.chain.length} zusammenhängenden Förderbänder</strong> dieser Kette werden gemeinsam verbessert. Wenn du ein Band aus der Kette entfernst, verliert es seine Upgrades und nimmt an einer anderen Stelle das dortige Ketten-Level an.`;
+      body.appendChild(note);
+    }
+
+    const list = document.createElement('div');
+    list.className = 'upgrade-card-list';
+    const maxLvl = Game.Config.UPGRADE_MAX_LVL;
+
+    for (const [statKey, statDef] of Object.entries(def.stats)) {
+      const currentLvl = Game.World.getUpgradeTargetStatLevel(target, statKey);
+      const isMax = currentLvl >= maxLvl;
+      const cost = isMax ? null : statDef.costs[currentLvl];
+      const timePct = Math.round(Game.Economy.getTimeMultiplier(currentLvl) * 100);
+
+      const card = document.createElement('div');
+      card.className = 'building-upg-card';
+
+      let pipsHtml = '<div class="building-upg-pips">';
+      for (let i = 1; i <= maxLvl; i++) {
+        pipsHtml += `<span class="upg-pip ${i <= currentLvl ? 'filled' : ''}"></span>`;
+      }
+      pipsHtml += '</div>';
+
+      const detailText = statKey === 'speed'
+        ? `${statDef.desc} (Aktuell: <strong>${timePct}% Dauer</strong>)`
+        : statDef.desc;
+
+      card.innerHTML = `
+        <div class="building-upg-info">
+          <div class="building-upg-title">${statDef.label} (Stufe ${currentLvl}/${maxLvl})</div>
+          <div class="building-upg-desc">${detailText}</div>
+          ${pipsHtml}
+        </div>
+      `;
+
+      const btn = document.createElement('button');
+      btn.className = 'shop-buy-btn';
+      if (isMax) {
+        btn.disabled = true;
+        btn.textContent = 'MAX. STUFE (3/3)';
+      } else {
+        btn.dataset.bldgUpgCost = cost;
+        btn.disabled = s.money < cost;
+        btn.textContent = `UPGRADE (${cost} EUR)`;
+        btn.onclick = () => Game.Economy.upgradeBuildingTarget(target, statKey);
+      }
+
+      card.appendChild(btn);
+      list.appendChild(card);
+    }
+
+    body.appendChild(list);
+
+    // Bei Foerderbaendern zusaetzliche Option, das Band aus der Kette zu nehmen (verliert Upgrades)
+    if (target.kind === 'CONVEYOR' && target.ref) {
+      const pickupBtn = document.createElement('button');
+      pickupBtn.className = 'pickup-belt-btn';
+      pickupBtn.textContent = 'BAND AUS KETTE NEHMEN (INS INVENTAR — VERLIERT UPGRADES)';
+      pickupBtn.onclick = () => Game.World.pickupConveyorToInventory(target.ref);
+      body.appendChild(pickupBtn);
+    }
   },
 
   openSettingsModal() {
@@ -381,6 +489,27 @@ Game.HUD = {
       if (upgs[i]) b.disabled = s.money < upgs[i].cost;
     });
 
+    // Upgraden-Button unten rechts aktualisieren, sobald auf ein Gebaeude/Kiste/Band geschaut wird
+    const upgradeBtn = document.getElementById('upgradeBtn');
+    if (upgradeBtn) {
+      const upgTarget = Game.World.getLookedAtUpgradeable();
+      if (upgTarget) {
+        upgradeBtn.classList.remove('hidden');
+        const shortLabels = {
+          QUARRY: 'BRUCH',
+          MINE: 'MINE',
+          MASON: 'METZ',
+          CRUSHER: 'ZERK',
+          REFINER: 'VERED',
+          CRATE: 'KISTE',
+          CONVEYOR: `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`
+        };
+        upgradeBtn.innerHTML = `UPGRADEN<br><small>${shortLabels[upgTarget.kind] || 'OBJEKT'}</small>`;
+      } else {
+        upgradeBtn.classList.add('hidden');
+      }
+    }
+
     // Verkaufen-Button unten rechts aktualisieren, sobald auf ein Gebaeude/Element geschaut wird
     const sellBtn = document.getElementById('sellBtn');
     if (sellBtn) {
@@ -427,6 +556,14 @@ Game.HUD = {
     if (resourceModal && !resourceModal.classList.contains('hidden')) {
       resourceModal.querySelectorAll('.shop-buy-btn[data-mine-cost]').forEach(btn => {
         const cost = Number(btn.dataset.mineCost) || 0;
+        btn.disabled = s.money < cost;
+      });
+    }
+
+    const upgradeModal = document.getElementById('upgradeModal');
+    if (upgradeModal && !upgradeModal.classList.contains('hidden')) {
+      upgradeModal.querySelectorAll('.shop-buy-btn[data-bldg-upg-cost]').forEach(btn => {
+        const cost = Number(btn.dataset.bldgUpgCost) || 0;
         btn.disabled = s.money < cost;
       });
     }

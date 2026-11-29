@@ -197,6 +197,92 @@ canvas {
   cursor: not-allowed;
 }
 
+/* Upgrade Modal & Button Styles */
+.upgrade-modal-box {
+  width: 540px;
+}
+
+.upgrade-chain-note {
+  background: #1c2529;
+  border: 2px solid #00acc1;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: #80deea;
+  line-height: 1.4;
+}
+
+.upgrade-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.building-upg-card {
+  background: #37474f;
+  border: 3px solid #111;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.building-upg-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.building-upg-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffd54f;
+}
+
+.building-upg-desc {
+  font-size: 12px;
+  color: #eceff1;
+  line-height: 1.35;
+}
+
+.building-upg-pips {
+  display: flex;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.upg-pip {
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  background: #1c2529;
+  border: 2px solid #111;
+}
+
+.upg-pip.filled {
+  background: #4caf50;
+}
+
+.pickup-belt-btn {
+  background: #0277bd;
+  color: #fff;
+  border: 3px solid #111;
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #111;
+  text-align: center;
+}
+
+.pickup-belt-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #111;
+}
+
 /* Modal Styles */
 .modal-backdrop {
   position: fixed;
@@ -698,6 +784,19 @@ canvas {
 
 .ctrl-btn.red {
   background: #e53935;
+}
+
+.ctrl-btn.upgrade {
+  background: #7b1fa2;
+  color: #fff;
+  width: 78px;
+  height: 78px;
+  font-size: 10px;
+}
+
+.ctrl-btn.upgrade small {
+  color: #e1bee7;
+  font-weight: 900;
 }
 
 .ctrl-btn.sell {

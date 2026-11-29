@@ -69,6 +69,77 @@ Game.World = {
     return Game.State.data.conveyors.find(cv => cv.r === r && cv.c === c) || null;
   },
 
+  // Findet alle zusammenhaengenden Foerderbaender (orthogonal benachbarte Band-Kette)
+  getConnectedConveyorChain(startCv) {
+    if (!startCv) return [];
+    const visited = new Set([startCv.id]);
+    const queue = [startCv];
+    const chain = [];
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+
+    while (queue.length > 0) {
+      const curr = queue.shift();
+      chain.push(curr);
+      for (const [dr, dc] of dirs) {
+        const nb = this.getConveyorAtCell(curr.r + dr, curr.c + dc);
+        if (nb && !visited.has(nb.id)) {
+          visited.add(nb.id);
+          queue.push(nb);
+        }
+      }
+    }
+    return chain;
+  },
+
+  // Ermittelt das Upgrade-Level der angrenzenden Foerderband-Kette an (r, c), falls dort eine existiert
+  getAdjacentConveyorChainLevel(r, c) {
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const levels = [];
+    for (const [dr, dc] of dirs) {
+      const nb = this.getConveyorAtCell(r + dr, c + dc);
+      if (nb) {
+        levels.push(Number(nb.speedLvl) || 0);
+      }
+    }
+    if (levels.length === 0) return 0;
+    // Wenn das Band an eine vorhandene Kette angesetzt wird, uebernimmt es deren Upgrade-Level
+    return Math.min(...levels);
+  },
+
+  // Wenn ein Band aus einer Kette entfernt wird, verlieren getrennte Teilketten ohne Anbindung bzw. das entfernte Band das Upgrade
+  handleConveyorRemovedFromChain(removedCv) {
+    const s = Game.State.data;
+    if (!removedCv) return;
+    const oldLevel = Number(removedCv.speedLvl) || 0;
+    removedCv.speedLvl = 0;
+
+    if (oldLevel <= 0) return;
+
+    // Pruefen, ob durch das Entfernen die Kette in mehrere Teilketten zerrissen wurde
+    const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+    const neighborChains = [];
+    const seenIds = new Set();
+
+    for (const [dr, dc] of dirs) {
+      const nb = this.getConveyorAtCell(removedCv.r + dr, removedCv.c + dc);
+      if (nb && !seenIds.has(nb.id)) {
+        const chain = this.getConnectedConveyorChain(nb);
+        for (const item of chain) seenIds.add(item.id);
+        neighborChains.push(chain);
+      }
+    }
+
+    // Falls die Kette in mehrere Stuecke geteilt wurde: groesste Hauptkette behaelt das Level, abgetrennte Teilketten verlieren das Upgrade
+    if (neighborChains.length > 1) {
+      neighborChains.sort((a, b) => b.length - a.length);
+      for (let i = 1; i < neighborChains.length; i++) {
+        for (const detached of neighborChains[i]) {
+          detached.speedLvl = 0;
+        }
+      }
+    }
+  },
+
   getMineAt(wx, wy, pad = 14) {
     for (const [key, def] of Object.entries(Game.Config.MINES)) {
       if (wx >= def.wx - pad && wx <= def.wx + 75 + pad && wy >= def.wy - pad && wy <= def.wy + 34 + pad) {
@@ -171,7 +242,8 @@ Game.World = {
         r: preview.r,
         capacity: Game.Config.CRATE_DEFAULT_CAPACITY,
         items: [],
-        paidCost
+        paidCost,
+        upgrades: { amount: 0 }
       });
       s.inventory.CRATE--;
       Game.Audio.beep(380, 0.06);
@@ -181,15 +253,30 @@ Game.World = {
     }
 
     if (key === 'CONVEYOR') {
-      s.conveyors.push({
+      // Uebernimmt das Upgrade-Level der zusammenhaengenden Kette an dieser Stelle (oder 0 falls alleinstehend)
+      const inheritedSpeedLvl = this.getAdjacentConveyorChainLevel(preview.r, preview.c);
+      const newConv = {
         id: s.nextConveyorId++,
         c: preview.c,
         r: preview.r,
         dir: preview.dir || 'RIGHT',
         item: null,
         progress: 0,
-        paidCost
-      });
+        paidCost,
+        speedLvl: inheritedSpeedLvl
+      };
+      s.conveyors.push(newConv);
+
+      // Falls zwei Ketten durch das neue Band verbunden werden, gleicht sich die Kette auf das Level an
+      if (inheritedSpeedLvl > 0) {
+        const chain = this.getConnectedConveyorChain(newConv);
+        for (const item of chain) {
+          if ((item.speedLvl || 0) < inheritedSpeedLvl) {
+            item.speedLvl = inheritedSpeedLvl;
+          }
+        }
+      }
+
       s.inventory.CONVEYOR--;
       Game.Audio.beep(440, 0.06);
       Game.HUD.renderHotbar();
@@ -213,7 +300,8 @@ Game.World = {
           cutStored: 0,
           max: 25,
           progress: 0,
-          paidCost
+          paidCost,
+          upgrades: { speed: 0, amount: 0 }
         });
       } else if (key === 'CRUSHER') {
         s.crusherStations.push({
@@ -224,7 +312,8 @@ Game.World = {
           dustStored: [],
           max: 20,
           progress: 0,
-          paidCost
+          paidCost,
+          upgrades: { speed: 0, amount: 0 }
         });
       } else if (key === 'REFINER') {
         s.refinerStations.push({
@@ -236,7 +325,8 @@ Game.World = {
           refinedStored: [],
           max: 25,
           progress: 0,
-          paidCost
+          paidCost,
+          upgrades: { speed: 0, amount: 0 }
         });
       }
       s.inventory[key]--;
@@ -247,6 +337,188 @@ Game.World = {
     }
 
     return false;
+  },
+
+  // Ermittelt ein upgradebares Gebaeude / Kiste / Foerderband / Mine an einem Weltpunkt (wx, wy)
+  getUpgradeableAtPoint(wx, wy) {
+    const s = Game.State.data;
+    const { GX, GY, TILE, COLS, ROWS } = Game.Config;
+
+    // 1. Steinbruch links (wx < 155)
+    if (wx >= 5 && wx <= 155 && wy >= 35 && wy <= 550) {
+      return {
+        kind: 'QUARRY',
+        ref: s.quarry,
+        label: 'Steinbruch',
+        bounds: { x1: 10, y1: 45, w: 68, h: 495, isWorldRect: true }
+      };
+    }
+
+    // 2. Freigeschaltete Erz-Minen oben
+    const mine = this.getMineAt(wx, wy, 10);
+    if (mine && mine.state && mine.state.unlocked) {
+      return {
+        kind: 'MINE',
+        mineKey: mine.key,
+        ref: mine.state,
+        label: mine.def.name,
+        bounds: { x1: mine.def.wx, y1: mine.def.wy, w: 75, h: 32, isWorldRect: true }
+      };
+    }
+
+    const c = Math.floor((wx - GX) / TILE);
+    const r = Math.floor((wy - GY) / TILE);
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
+
+    // 3. Alle 3x3 Steinmetz-Stationen (inkl. Start-Station)
+    for (let i = 0; i < s.masonStations.length; i++) {
+      const st = s.masonStations[i];
+      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+        return {
+          kind: 'MASON',
+          ref: st,
+          label: `Steinmetz-Station #${st.id}`,
+          c: st.c,
+          r: st.r,
+          w: 3,
+          h: 3
+        };
+      }
+    }
+
+    // 4. Alle 3x3 Zerkleinerungsstationen
+    for (let i = 0; i < s.crusherStations.length; i++) {
+      const st = s.crusherStations[i];
+      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+        return {
+          kind: 'CRUSHER',
+          ref: st,
+          label: `Zerkleinerungsstation #${st.id}`,
+          c: st.c,
+          r: st.r,
+          w: 3,
+          h: 3
+        };
+      }
+    }
+
+    // 5. Alle 3x3 Veredlungsstationen
+    for (let i = 0; i < s.refinerStations.length; i++) {
+      const st = s.refinerStations[i];
+      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+        return {
+          kind: 'REFINER',
+          ref: st,
+          label: `Veredlungsstation #${st.id}`,
+          c: st.c,
+          r: st.r,
+          w: 3,
+          h: 3
+        };
+      }
+    }
+
+    // 6. 1x1 Lagerkiste
+    const cr = this.getCrateAtCell(r, c);
+    if (cr) {
+      return {
+        kind: 'CRATE',
+        ref: cr,
+        label: `Lagerkiste #${cr.id}`,
+        c: cr.c,
+        r: cr.r,
+        w: 1,
+        h: 1
+      };
+    }
+
+    // 7. 1x1 Foerderband (verbessert die gesamte zusammenhaengende Kette)
+    const cv = this.getConveyorAtCell(r, c);
+    if (cv) {
+      const chain = this.getConnectedConveyorChain(cv);
+      return {
+        kind: 'CONVEYOR',
+        ref: cv,
+        chain,
+        label: `Förderband-Kette (${chain.length} Bänder)`,
+        c: cv.c,
+        r: cv.r,
+        w: 1,
+        h: 1
+      };
+    }
+
+    return null;
+  },
+
+  // Prueft, auf welches upgradebare Gebaeude / Objekt der Igel gerade guckt
+  getLookedAtUpgradeable() {
+    const s = Game.State.data;
+    if (s.inspectedTarget && typeof s.inspectedTarget.wx === 'number') {
+      const hit = this.getUpgradeableAtPoint(s.inspectedTarget.wx, s.inspectedTarget.wy);
+      if (hit) return hit;
+    }
+
+    const p = s.player;
+    const dir = p.dir || 1;
+    const frontHit = this.getUpgradeableAtPoint(p.wx + dir * 22, p.wy);
+    if (frontHit) return frontHit;
+
+    return this.getUpgradeableAtPoint(p.wx, p.wy);
+  },
+
+  getUpgradeTargetStatLevel(target, statKey) {
+    if (!target || !target.ref) return 0;
+    if (target.kind === 'CONVEYOR') {
+      return Math.max(0, Math.min(Game.Config.UPGRADE_MAX_LVL, Number(target.ref.speedLvl) || 0));
+    }
+    const upgs = target.ref.upgrades || {};
+    return Math.max(0, Math.min(Game.Config.UPGRADE_MAX_LVL, Number(upgs[statKey]) || 0));
+  },
+
+  getUpgradeTargetWorldCenter(target) {
+    if (!target) return null;
+    const { GX, GY, TILE } = Game.Config;
+    if (target.bounds && target.bounds.isWorldRect) {
+      return {
+        wx: target.bounds.x1 + target.bounds.w / 2,
+        wy: target.bounds.y1 + target.bounds.h / 2
+      };
+    }
+    if (typeof target.c === 'number' && typeof target.r === 'number') {
+      return {
+        wx: GX + (target.c + (target.w || 1) / 2) * TILE,
+        wy: GY + (target.r + (target.h || 1) / 2) * TILE
+      };
+    }
+    return null;
+  },
+
+  // Nimmt ein Foerderband aus der Kette ins Inventar auf -> es verliert sofort seine Upgrades!
+  pickupConveyorToInventory(cv) {
+    const s = Game.State.data;
+    if (!cv) return false;
+    const idx = s.conveyors.findIndex(item => item.id === cv.id);
+    if (idx === -1) return false;
+
+    const removed = s.conveyors[idx];
+    this.handleConveyorRemovedFromChain(removed);
+    s.conveyors.splice(idx, 1);
+
+    s.inventory.CONVEYOR = (s.inventory.CONVEYOR || 0) + 1;
+    if (!Array.isArray(s.inventoryCosts.CONVEYOR)) s.inventoryCosts.CONVEYOR = [];
+    s.inventoryCosts.CONVEYOR.push(removed.paidCost || Game.Config.BUILD_ITEMS.CONVEYOR.baseCost);
+
+    const invKeys = Object.keys(s.inventory);
+    const bandSlot = invKeys.indexOf('CONVEYOR');
+    if (bandSlot !== -1) s.selectedHotbarSlot = bandSlot;
+
+    s.inspectedTarget = null;
+    Game.Audio.beep(360, 0.06);
+    Game.HUD.renderHotbar();
+    Game.HUD.closeUpgradeModal();
+    Game.Storage.save();
+    return true;
   },
 
   // Ermittelt ein verkaufbares Gebaeude / Element an einer bestimmten Rasterzelle (r, c)
@@ -354,19 +626,15 @@ Game.World = {
     return null;
   },
 
-  // Prueft, auf welches Gebaeude / Element der Igel gerade guckt (oder per Klick anvisiert)
   getLookedAtSellable() {
     const s = Game.State.data;
     const { GX, GY, TILE } = Game.Config;
 
-    // 1. Falls ein Gebaeude per Klick anvisiert wurde
-    if (s.inspectedTarget) {
+    if (s.inspectedTarget && typeof s.inspectedTarget.r === 'number' && typeof s.inspectedTarget.c === 'number') {
       const hit = this.getSellableAtCell(s.inspectedTarget.r, s.inspectedTarget.c);
       if (hit) return hit;
-      s.inspectedTarget = null;
     }
 
-    // 2. Blickrichtung des Igels (Zelle direkt vor dem Igel + Zelle unter dem Igel)
     const p = s.player;
     const dir = p.dir || 1;
     const lookC = Math.floor((p.wx + dir * 20 - GX) / TILE);
@@ -398,6 +666,10 @@ Game.World = {
     } else if (target.type === 'REFINER') {
       s.refinerStations.splice(target.index, 1);
     } else if (target.type === 'CONVEYOR') {
+      const removedCv = s.conveyors[target.index];
+      if (removedCv) {
+        this.handleConveyorRemovedFromChain(removedCv);
+      }
       s.conveyors.splice(target.index, 1);
     } else if (target.type === 'CRATE') {
       s.crates.splice(target.index, 1);
@@ -481,21 +753,20 @@ Game.World = {
     const c = Math.floor((wx - GX) / TILE);
     const r = Math.floor((wy - GY) / TILE);
 
-    // Blickrichtung des Igels zum angeklickten Punkt ausrichten
     if (Math.abs(wx - s.player.wx) > 4) {
       s.player.dir = wx >= s.player.wx ? 1 : -1;
     }
 
-    // Pruefen, ob ein verkaufbares Gebaeude/Element auf dem Raster angeklickt wurde
-    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
-      const sellable = this.getSellableAtCell(r, c);
-      if (sellable) {
-        s.inspectedTarget = { r, c };
-      } else {
-        s.inspectedTarget = null;
-      }
+    const upgHit = this.getUpgradeableAtPoint(wx, wy);
+    const sellHit = (c >= 0 && c < COLS && r >= 0 && r < ROWS) ? this.getSellableAtCell(r, c) : null;
 
-      // Klick auf vorhandenes Foerderband dreht zusaetzlich dessen Laufrichtung
+    if (upgHit || sellHit) {
+      s.inspectedTarget = { wx, wy, r, c };
+    } else {
+      s.inspectedTarget = null;
+    }
+
+    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
       const cv = this.getConveyorAtCell(r, c);
       if (cv) {
         const idx = this.DIR_ORDER.indexOf(cv.dir);
@@ -503,8 +774,6 @@ Game.World = {
         Game.Audio.beep(520, 0.04);
         return;
       }
-    } else {
-      s.inspectedTarget = null;
     }
 
     if (wx < 145 && wy > 35 && wy < 550) {

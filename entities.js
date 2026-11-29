@@ -5,12 +5,16 @@ Game.Entities = {
     const s = Game.State.data;
     const q = s.quarry;
     if (q.rawStored >= q.max) return;
-    q.progress += 0.35 + s.upgrades.mining.lvl * 0.08;
+    const upgs = q.upgrades || { speed: 0, amount: 0 };
+    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
+    const yieldAmt = 1 + (upgs.amount || 0);
+
+    q.progress += (0.35 + s.upgrades.mining.lvl * 0.08) * spdFactor;
     this.spawnDust(75, 180 + Math.random() * 180, 20, '#90a4ae');
     Game.Audio.beep(200, 0.04, 'square');
     if (q.progress >= 1) {
       q.progress = 0;
-      q.rawStored++;
+      q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
     }
   },
 
@@ -20,12 +24,16 @@ Game.Entities = {
     const mState = s.mines[mineKey];
     if (!def || !mState || !mState.unlocked || mState.stored >= mState.max) return;
 
-    mState.progress += 0.32 + s.upgrades.mining.lvl * 0.08;
+    const upgs = mState.upgrades || { speed: 0, amount: 0 };
+    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
+    const yieldAmt = 1 + (upgs.amount || 0);
+
+    mState.progress += (0.32 + s.upgrades.mining.lvl * 0.08) * spdFactor;
     this.spawnDust(def.wx + 37, def.wy + 18, 24, def.dust);
     Game.Audio.beep(260, 0.04, 'square');
     if (mState.progress >= 1) {
       mState.progress = 0;
-      mState.stored++;
+      mState.stored = Math.min(mState.max, mState.stored + yieldAmt);
     }
   },
 
@@ -34,16 +42,22 @@ Game.Entities = {
     const cr = station || Game.World.getCrusherAt(s.player.wx, s.player.wy, 16) || s.crusherStations[0];
     if (!cr || cr.oreQueue.length === 0 || cr.dustStored.length >= cr.max) return;
 
+    const upgs = cr.upgrades || { speed: 0, amount: 0 };
+    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
+    const batchCap = 1 + (upgs.amount || 0);
+
     const b = Game.World.getStationBounds(cr);
     const mat = cr.oreQueue[0];
     const def = Game.Config.MINES[mat];
-    cr.progress += 0.38 + s.upgrades.mining.lvl * 0.08;
+    cr.progress += (0.38 + s.upgrades.mining.lvl * 0.08) * spdFactor;
     this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
     Game.Audio.beep(170, 0.05, 'sawtooth');
     if (cr.progress >= 1) {
       cr.progress = 0;
-      cr.oreQueue.shift();
-      cr.dustStored.push(mat);
+      const count = Math.min(batchCap, cr.oreQueue.length, cr.max - cr.dustStored.length);
+      for (let i = 0; i < count; i++) {
+        cr.dustStored.push(cr.oreQueue.shift());
+      }
     }
   },
 
@@ -52,17 +66,25 @@ Game.Entities = {
     const rf = station || Game.World.getRefinerAt(s.player.wx, s.player.wy, 16) || s.refinerStations[0];
     if (!rf || rf.stoneInput <= 0 || rf.dustQueue.length === 0 || rf.refinedStored.length >= rf.max) return;
 
+    const upgs = rf.upgrades || { speed: 0, amount: 0 };
+    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
+    const batchCap = 1 + (upgs.amount || 0);
+
     const b = Game.World.getStationBounds(rf);
     const mat = rf.dustQueue[0];
     const def = Game.Config.MINES[mat];
-    rf.progress += 0.36 + s.upgrades.mining.lvl * 0.08;
+    rf.progress += (0.36 + s.upgrades.mining.lvl * 0.08) * spdFactor;
     this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
     Game.Audio.beep(440, 0.05, 'sine');
     if (rf.progress >= 1) {
       rf.progress = 0;
-      rf.stoneInput--;
-      rf.dustQueue.shift();
-      rf.refinedStored.push(def ? def.blockType : 'STONE');
+      const count = Math.min(batchCap, rf.stoneInput, rf.dustQueue.length, rf.max - rf.refinedStored.length);
+      for (let i = 0; i < count; i++) {
+        rf.stoneInput--;
+        const mKey = rf.dustQueue.shift();
+        const mDef = Game.Config.MINES[mKey];
+        rf.refinedStored.push(mDef ? mDef.blockType : 'STONE');
+      }
     }
   },
 
@@ -71,15 +93,20 @@ Game.Entities = {
     const st = station || Game.World.getMasonAt(s.player.wx, s.player.wy, 16) || s.masonStations[0];
     if (!st || st.rawInput <= 0 || st.cutStored >= st.max) return;
 
+    const upgs = st.upgrades || { speed: 0, amount: 0 };
+    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
+    const batchCap = 1 + (upgs.amount || 0);
+
     const b = Game.World.getStationBounds(st);
     const stoneDef = Game.Config.BLOCK_TYPES.STONE;
-    st.progress += 0.4 + s.upgrades.mining.lvl * 0.08;
+    st.progress += (0.4 + s.upgrades.mining.lvl * 0.08) * spdFactor;
     this.spawnDust(b.cx, b.cy + (Math.random() - 0.5) * 40, 28, stoneDef.top);
     Game.Audio.beep(340, 0.04, 'triangle');
     if (st.progress >= 1) {
       st.progress = 0;
-      st.rawInput--;
-      st.cutStored++;
+      const batch = Math.min(batchCap, st.rawInput, st.max - st.cutStored);
+      st.rawInput -= batch;
+      st.cutStored += batch;
     }
   },
 
@@ -87,7 +114,6 @@ Game.Entities = {
     const s = Game.State.data;
     const p = s.player;
 
-    // 1. Wenn der Spieler in der Baugruppe steht und einen platzierbaren Block traegt -> platzieren
     const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
     if (blockItemIdx !== -1) {
       const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
@@ -103,7 +129,6 @@ Game.Entities = {
       }
     }
 
-    // 2. Ausgewaehlten Gegenstand (Lagerkiste, Foerderband, Weg, Station) platzieren
     if (Game.World.placeSelectedInventoryItem()) {
       return true;
     }
@@ -246,7 +271,7 @@ Game.Entities = {
 
   updateConveyors(dt) {
     const s = Game.State.data;
-    const speed = Game.Config.CONVEYOR_SPEED;
+    const baseSpeed = Game.Config.CONVEYOR_SPEED;
     const dirDeltas = {
       RIGHT: [0, 1],
       DOWN:  [1, 0],
@@ -270,7 +295,9 @@ Game.Entities = {
 
     for (const cv of s.conveyors) {
       if (!cv.item) continue;
-      cv.progress += dt * speed;
+      // Foerderband-Geschwindigkeit skaliert ueber 3 Upgrade-Stufen (Zeit reduziert, entfaellt aber nie)
+      const spdFactor = Game.Economy.getSpeedFactor(cv.speedLvl || 0);
+      cv.progress += dt * baseSpeed * spdFactor;
       if (cv.progress >= 1) {
         cv.progress = 1;
         const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
@@ -308,10 +335,13 @@ Game.Entities = {
     // 1. Steinbruch (Links): Rohsteine schlagen & aufladen
     if (p.wx < 155 && p.wy > 45) {
       if (q.rawStored < q.max) {
-        q.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
+        const qUpgs = q.upgrades || { speed: 0, amount: 0 };
+        const spdFactor = Game.Economy.getSpeedFactor(qUpgs.speed || 0);
+        const yieldAmt = 1 + (qUpgs.amount || 0);
+        q.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2) * spdFactor;
         if (q.progress >= 1) {
           q.progress = 0;
-          q.rawStored++;
+          q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
           this.spawnDust(75, p.wy, 15, '#90a4ae');
         }
       }
@@ -326,10 +356,13 @@ Game.Entities = {
     if (nearMine && nearMine.state.unlocked) {
       const { key, def, state: mState } = nearMine;
       if (mState.stored < mState.max) {
-        mState.progress += dt * (0.4 + s.upgrades.mining.lvl * 0.18);
+        const mUpgs = mState.upgrades || { speed: 0, amount: 0 };
+        const spdFactor = Game.Economy.getSpeedFactor(mUpgs.speed || 0);
+        const yieldAmt = 1 + (mUpgs.amount || 0);
+        mState.progress += dt * (0.4 + s.upgrades.mining.lvl * 0.18) * spdFactor;
         if (mState.progress >= 1) {
           mState.progress = 0;
-          mState.stored++;
+          mState.stored = Math.min(mState.max, mState.stored + yieldAmt);
           this.spawnDust(def.wx + 37, def.wy + 18, 22, def.dust);
         }
       }
@@ -339,10 +372,14 @@ Game.Entities = {
       }
     }
 
-    // 3. Zerkleinerungsstationen (3x3): Erz-Bloecke einlegen -> zermahlen -> Staub-Koerbe aufnehmen
+    // 3. Zerkleinerungsstationen (3x3)
     const activeCrusher = Game.World.getCrusherAt(p.wx, p.wy, 12);
     if (activeCrusher) {
       const b = Game.World.getStationBounds(activeCrusher);
+      const crUpgs = activeCrusher.upgrades || { speed: 0, amount: 0 };
+      const spdFactor = Game.Economy.getSpeedFactor(crUpgs.speed || 0);
+      const batchCap = 1 + (crUpgs.amount || 0);
+
       for (let i = p.carryItems.length - 1; i >= 0; i--) {
         if (p.carryItems[i].kind === 'ORE_BLOCK' && activeCrusher.oreQueue.length < activeCrusher.max) {
           activeCrusher.oreQueue.push(p.carryItems[i].mat);
@@ -354,11 +391,13 @@ Game.Entities = {
       if (activeCrusher.oreQueue.length > 0 && activeCrusher.dustStored.length < activeCrusher.max) {
         const mat = activeCrusher.oreQueue[0];
         const def = Game.Config.MINES[mat];
-        activeCrusher.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
+        activeCrusher.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2) * spdFactor;
         if (activeCrusher.progress >= 1) {
           activeCrusher.progress = 0;
-          activeCrusher.oreQueue.shift();
-          activeCrusher.dustStored.push(mat);
+          const count = Math.min(batchCap, activeCrusher.oreQueue.length, activeCrusher.max - activeCrusher.dustStored.length);
+          for (let i = 0; i < count; i++) {
+            activeCrusher.dustStored.push(activeCrusher.oreQueue.shift());
+          }
           this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
           Game.Audio.beep(190, 0.04, 'sawtooth');
         }
@@ -370,10 +409,14 @@ Game.Entities = {
       }
     }
 
-    // 4. Veredlungsstationen (3x3): Polierte Steine & Staub-Koerbe einlegen -> edle Bloecke herstellen & aufnehmen
+    // 4. Veredlungsstationen (3x3)
     const activeRefiner = Game.World.getRefinerAt(p.wx, p.wy, 12);
     if (activeRefiner) {
       const b = Game.World.getStationBounds(activeRefiner);
+      const rfUpgs = activeRefiner.upgrades || { speed: 0, amount: 0 };
+      const spdFactor = Game.Economy.getSpeedFactor(rfUpgs.speed || 0);
+      const batchCap = 1 + (rfUpgs.amount || 0);
+
       for (let i = p.carryItems.length - 1; i >= 0; i--) {
         const it = p.carryItems[i];
         if (it.kind === 'PLACEABLE_BLOCK' && it.blockType === 'STONE' && activeRefiner.stoneInput < activeRefiner.max) {
@@ -390,12 +433,16 @@ Game.Entities = {
       if (activeRefiner.stoneInput > 0 && activeRefiner.dustQueue.length > 0 && activeRefiner.refinedStored.length < activeRefiner.max) {
         const mat = activeRefiner.dustQueue[0];
         const def = Game.Config.MINES[mat];
-        activeRefiner.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
+        activeRefiner.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2) * spdFactor;
         if (activeRefiner.progress >= 1) {
           activeRefiner.progress = 0;
-          activeRefiner.stoneInput--;
-          activeRefiner.dustQueue.shift();
-          activeRefiner.refinedStored.push(def ? def.blockType : 'STONE');
+          const count = Math.min(batchCap, activeRefiner.stoneInput, activeRefiner.dustQueue.length, activeRefiner.max - activeRefiner.refinedStored.length);
+          for (let i = 0; i < count; i++) {
+            activeRefiner.stoneInput--;
+            const mKey = activeRefiner.dustQueue.shift();
+            const mDef = Game.Config.MINES[mKey];
+            activeRefiner.refinedStored.push(mDef ? mDef.blockType : 'STONE');
+          }
           this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
           Game.Audio.beep(480, 0.05, 'sine');
         }
@@ -407,10 +454,14 @@ Game.Entities = {
       }
     }
 
-    // 5. Alle 3x3 Steinmetz-Stationen: Rohsteine abladen, behauen und polierte Bausteine aufnehmen
+    // 5. Alle 3x3 Steinmetz-Stationen
     const activeMason = Game.World.getMasonAt(p.wx, p.wy, 12);
     if (activeMason) {
       const b = Game.World.getStationBounds(activeMason);
+      const stUpgs = activeMason.upgrades || { speed: 0, amount: 0 };
+      const spdFactor = Game.Economy.getSpeedFactor(stUpgs.speed || 0);
+      const batchCap = 1 + (stUpgs.amount || 0);
+
       for (let i = p.carryItems.length - 1; i >= 0; i--) {
         if (p.carryItems[i].kind === 'RAW' && activeMason.rawInput < activeMason.max) {
           activeMason.rawInput++;
@@ -420,11 +471,12 @@ Game.Entities = {
       }
 
       if (activeMason.rawInput > 0 && activeMason.cutStored < activeMason.max) {
-        activeMason.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2);
+        activeMason.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2) * spdFactor;
         if (activeMason.progress >= 1) {
           activeMason.progress = 0;
-          activeMason.rawInput--;
-          activeMason.cutStored++;
+          const batch = Math.min(batchCap, activeMason.rawInput, activeMason.max - activeMason.cutStored);
+          activeMason.rawInput -= batch;
+          activeMason.cutStored += batch;
           this.spawnDust(b.cx, p.wy, 24, Game.Config.BLOCK_TYPES.STONE.top);
           Game.Audio.beep(360, 0.04, 'triangle');
         }
@@ -438,7 +490,7 @@ Game.Entities = {
       }
     }
 
-    // 6. Interaktion mit 1x1 Lagerkisten: getragene Items einlagern oder gelagerte Items aufnehmen
+    // 6. Interaktion mit 1x1 Lagerkisten
     const { GX, GY, TILE, COLS, ROWS } = Game.Config;
     const pc = Math.floor((p.wx - GX) / TILE);
     const pr = Math.floor((p.wy - GY) / TILE);
@@ -459,7 +511,7 @@ Game.Entities = {
       }
     }
 
-    // 7. Ablage vor der Baugruppe: Angelieferte Bausteine aufnehmen
+    // 7. Ablage vor der Baugruppe
     if (p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {
       while (p.carryItems.length < maxCarry && t.staged.length > 0) {
         const blockType = t.staged.shift();
@@ -489,10 +541,12 @@ Game.Entities = {
 
       if (w.role === 'MINER') {
         if (q.rawStored < q.max) {
-          w.prog += dt * (0.4 + wMineLvl * 0.18);
+          const qUpgs = q.upgrades || { speed: 0, amount: 0 };
+          const spdFactor = Game.Economy.getSpeedFactor(qUpgs.speed || 0);
+          w.prog += dt * (0.4 + wMineLvl * 0.18) * spdFactor;
           if (w.prog >= 1) {
             w.prog = 0;
-            const yieldAmt = 1 + Math.floor((wMineLvl - 1) / 2);
+            const yieldAmt = 1 + Math.floor((wMineLvl - 1) / 2) + (qUpgs.amount || 0);
             q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
             this.spawnDust(w.wx, w.wy, 12, '#90a4ae');
           }
@@ -506,13 +560,15 @@ Game.Entities = {
         }
         if (st) {
           const b = Game.World.getStationBounds(st);
+          const stUpgs = st.upgrades || { speed: 0, amount: 0 };
+          const spdFactor = Game.Economy.getSpeedFactor(stUpgs.speed || 0);
           w.wx = b.cx + ((wi % 3) - 1) * 8;
           w.wy = b.cy - 18 + (wi % 4) * 12;
           if (st.rawInput > 0 && st.cutStored < st.max) {
-            w.prog += dt * (0.45 + wMasonLvl * 0.18);
+            w.prog += dt * (0.45 + wMasonLvl * 0.18) * spdFactor;
             if (w.prog >= 1) {
               w.prog = 0;
-              const batchCap = 1 + Math.floor((wMasonLvl - 1) / 2);
+              const batchCap = 1 + Math.floor((wMasonLvl - 1) / 2) + (stUpgs.amount || 0);
               const batch = Math.min(batchCap, st.rawInput, st.max - st.cutStored);
               st.rawInput -= batch;
               st.cutStored += batch;
@@ -526,13 +582,16 @@ Game.Entities = {
           const bestKey = unlockedKeys[unlockedKeys.length - 1];
           const def = Game.Config.MINES[bestKey];
           const mState = s.mines[bestKey];
+          const mUpgs = mState.upgrades || { speed: 0, amount: 0 };
+          const spdFactor = Game.Economy.getSpeedFactor(mUpgs.speed || 0);
           w.wx = def.wx + 22 + (wi % 3) * 14;
           w.wy = def.wy + 40;
           if (mState.stored < mState.max) {
-            w.prog += dt * (0.35 + wMineLvl * 0.16);
+            w.prog += dt * (0.35 + wMineLvl * 0.16) * spdFactor;
             if (w.prog >= 1) {
               w.prog = 0;
-              mState.stored = Math.min(mState.max, mState.stored + 1);
+              const yieldAmt = 1 + (mUpgs.amount || 0);
+              mState.stored = Math.min(mState.max, mState.stored + yieldAmt);
               this.spawnDust(def.wx + 37, def.wy + 18, 22, def.dust);
             }
           }
@@ -546,16 +605,21 @@ Game.Entities = {
         }
         if (cr) {
           const b = Game.World.getStationBounds(cr);
+          const crUpgs = cr.upgrades || { speed: 0, amount: 0 };
+          const spdFactor = Game.Economy.getSpeedFactor(crUpgs.speed || 0);
+          const batchCap = 1 + (crUpgs.amount || 0);
           w.wx = b.cx + ((wi % 3) - 1) * 8;
           w.wy = b.cy - 12 + (wi % 3) * 12;
           if (cr.oreQueue.length > 0 && cr.dustStored.length < cr.max) {
             const mat = cr.oreQueue[0];
             const def = Game.Config.MINES[mat];
-            w.prog += dt * (0.45 + wRefineLvl * 0.2);
+            w.prog += dt * (0.45 + wRefineLvl * 0.2) * spdFactor;
             if (w.prog >= 1) {
               w.prog = 0;
-              cr.oreQueue.shift();
-              cr.dustStored.push(mat);
+              const count = Math.min(batchCap, cr.oreQueue.length, cr.max - cr.dustStored.length);
+              for (let i = 0; i < count; i++) {
+                cr.dustStored.push(cr.oreQueue.shift());
+              }
               this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
             }
           }
@@ -569,17 +633,24 @@ Game.Entities = {
         }
         if (rf) {
           const b = Game.World.getStationBounds(rf);
+          const rfUpgs = rf.upgrades || { speed: 0, amount: 0 };
+          const spdFactor = Game.Economy.getSpeedFactor(rfUpgs.speed || 0);
+          const batchCap = 1 + (rfUpgs.amount || 0);
           w.wx = b.cx + ((wi % 3) - 1) * 8;
           w.wy = b.cy - 12 + (wi % 3) * 12;
           if (rf.stoneInput > 0 && rf.dustQueue.length > 0 && rf.refinedStored.length < rf.max) {
             const mat = rf.dustQueue[0];
             const def = Game.Config.MINES[mat];
-            w.prog += dt * (0.45 + wRefineLvl * 0.2);
+            w.prog += dt * (0.45 + wRefineLvl * 0.2) * spdFactor;
             if (w.prog >= 1) {
               w.prog = 0;
-              rf.stoneInput--;
-              rf.dustQueue.shift();
-              rf.refinedStored.push(def ? def.blockType : 'STONE');
+              const count = Math.min(batchCap, rf.stoneInput, rf.dustQueue.length, rf.max - rf.refinedStored.length);
+              for (let i = 0; i < count; i++) {
+                rf.stoneInput--;
+                const mKey = rf.dustQueue.shift();
+                const mDef = Game.Config.MINES[mKey];
+                rf.refinedStored.push(mDef ? mDef.blockType : 'STONE');
+              }
               this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
             }
           }

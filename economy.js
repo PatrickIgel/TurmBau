@@ -5,6 +5,76 @@ Game.Economy = {
     return Game.Config.BLOCK_TYPES[blockType] || Game.Config.BLOCK_TYPES.STONE;
   },
 
+  // Gibt den Zeit-Multiplikator fuer Stufe 0..3 zurueck (Stufe 0: 1.0, 1: 0.80, 2: 0.62, 3: 0.45 - Zeit entfaellt nie!)
+  getTimeMultiplier(lvl) {
+    const table = Game.Config.TIME_MULTIPLIERS || [1.0, 0.80, 0.62, 0.45];
+    const clamped = Math.max(0, Math.min(Game.Config.UPGRADE_MAX_LVL, Number(lvl) || 0));
+    return table[clamped] || 1.0;
+  },
+
+  // Geschwindigkeits-Faktor = 1 / Zeit-Multiplikator (1.0x -> 1.25x -> 1.61x -> 2.22x)
+  getSpeedFactor(lvl) {
+    return 1 / this.getTimeMultiplier(lvl);
+  },
+
+  upgradeBuildingTarget(target, statKey) {
+    const s = Game.State.data;
+    if (!target) return false;
+
+    const def = Game.Config.BUILDING_UPGRADES[target.kind];
+    if (!def || !def.stats[statKey]) return false;
+
+    const maxLvl = Game.Config.UPGRADE_MAX_LVL;
+    const currentLvl = Game.World.getUpgradeTargetStatLevel(target, statKey);
+    if (currentLvl >= maxLvl) return false;
+
+    const cost = def.stats[statKey].costs[currentLvl];
+    if (cost === undefined || s.money < cost) return false;
+
+    s.money -= cost;
+    const nextLvl = currentLvl + 1;
+
+    if (target.kind === 'CONVEYOR') {
+      // Alle zusammenhaengenden Foerderbaender in dieser Kette gemeinsam verbessern!
+      const chain = Game.World.getConnectedConveyorChain(target.ref);
+      for (const cv of chain) {
+        cv.speedLvl = nextLvl;
+      }
+      const { GX, GY, TILE } = Game.Config;
+      const wx = GX + target.ref.c * TILE + TILE / 2;
+      const wy = GY + target.ref.r * TILE + TILE / 2;
+      Game.Entities.spawnDust(wx, wy, 18, '#00e5ff');
+      s.popups.push({ wx, wy, wz: 34, text: `KETTE ST. ${nextLvl}`, life: 1.0 });
+    } else {
+      // Nur das einzelne Gebaeude / die einzelne Kiste / Mine verbessern
+      if (!target.ref.upgrades) target.ref.upgrades = {};
+      target.ref.upgrades[statKey] = nextLvl;
+
+      if (target.kind === 'CRATE' && statKey === 'amount') {
+        target.ref.capacity = Game.Config.CRATE_DEFAULT_CAPACITY + nextLvl * 2;
+      } else if (target.kind === 'MASON' && statKey === 'amount') {
+        target.ref.max = 25 + nextLvl * 8;
+      } else if (target.kind === 'CRUSHER' && statKey === 'amount') {
+        target.ref.max = 20 + nextLvl * 6;
+      } else if (target.kind === 'REFINER' && statKey === 'amount') {
+        target.ref.max = 25 + nextLvl * 8;
+      } else if ((target.kind === 'QUARRY' || target.kind === 'MINE') && statKey === 'amount') {
+        target.ref.max = 25 + nextLvl * 5;
+      }
+
+      const pos = Game.World.getUpgradeTargetWorldCenter(target);
+      if (pos) {
+        Game.Entities.spawnDust(pos.wx, pos.wy, 22, '#ea80fc');
+        s.popups.push({ wx: pos.wx, wy: pos.wy, wz: 36, text: `UPGRADE ST. ${nextLvl}`, life: 1.0 });
+      }
+    }
+
+    Game.Audio.beep(660, 0.09, 'sine');
+    Game.HUD.renderUpgradeModal();
+    Game.Storage.save();
+    return true;
+  },
+
   placeBlockAt(idx, wx, wy, blockType = 'STONE') {
     const s = Game.State.data;
     if (idx < 0 || idx >= Game.Config.BLOCKS_PER_FLOOR || s.tower.grid[idx]) return false;

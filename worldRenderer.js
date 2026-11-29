@@ -87,7 +87,8 @@ Game.WorldRenderer = {
       const wy = GY + cv.r * TILE;
       drawBox(ctx, wx + 2, wy + 2, 0, TILE - 4, TILE - 4, 4, '#263238', '#455a64');
       const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
-      this.drawDirectionArrow(ctx, center.x, center.y, cv.dir, '#00e5ff');
+      const arrowColors = ['#00e5ff', '#76ff03', '#ffd54f', '#ea80fc'];
+      this.drawDirectionArrow(ctx, center.x, center.y, cv.dir, arrowColors[cv.speedLvl || 0] || '#00e5ff');
 
       if (cv.item) {
         const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
@@ -99,7 +100,7 @@ Game.WorldRenderer = {
       }
     }
 
-    // 4. 1x1 Lagerkisten zeichnen (Standard 4 Plaetze)
+    // 4. 1x1 Lagerkisten zeichnen (4..10 Plaetze je nach Upgrade-Stufe)
     for (const cr of s.crates) {
       const wx = GX + cr.c * TILE;
       const wy = GY + cr.r * TILE;
@@ -109,8 +110,9 @@ Game.WorldRenderer = {
         const item = cr.items[i];
         const cols = this.getItemColors(item);
         const ic = i % 2;
-        const ir = Math.floor(i / 2);
-        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9, 8, 8, 6, cols.front, cols.top);
+        const ir = Math.floor((i % 4) / 2);
+        const lvl = Math.floor(i / 4);
+        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9 + lvl * 5, 8, 8, 5, cols.front, cols.top);
       }
     }
 
@@ -265,18 +267,47 @@ Game.WorldRenderer = {
       }
     }
 
-    // Hervorhebung fuer anvisiertes / betrachtetes Gebaeude zum Verkaufen
-    const sellTarget = Game.World.getLookedAtSellable();
-    if (sellTarget) {
-      const sx = OX + GX + sellTarget.c * TILE;
-      const sy = OY + (GY + sellTarget.r * TILE) * YSCALE;
-      const sw = sellTarget.w * TILE;
-      const sh = sellTarget.h * TILE * YSCALE;
-      ctx.fillStyle = 'rgba(255, 152, 0, 0.22)';
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.strokeStyle = '#ff9800';
+    // Hervorhebung fuer anvisiertes / betrachtetes Gebaeude oder Foerderband-Kette zum Upgraden / Verkaufen
+    const upgTarget = Game.World.getLookedAtUpgradeable();
+    if (upgTarget) {
+      ctx.fillStyle = 'rgba(186, 104, 200, 0.24)';
+      ctx.strokeStyle = '#ea80fc';
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(sx, sy, sw, sh);
+      if (upgTarget.kind === 'CONVEYOR' && Array.isArray(upgTarget.chain)) {
+        for (const cv of upgTarget.chain) {
+          const sx = OX + GX + cv.c * TILE;
+          const sy = OY + (GY + cv.r * TILE) * YSCALE;
+          ctx.fillRect(sx, sy, TILE, TILE * YSCALE);
+          ctx.strokeRect(sx, sy, TILE, TILE * YSCALE);
+        }
+      } else if (upgTarget.bounds && upgTarget.bounds.isWorldRect) {
+        const sx = OX + upgTarget.bounds.x1;
+        const sy = OY + upgTarget.bounds.y1 * YSCALE;
+        const sw = upgTarget.bounds.w;
+        const sh = upgTarget.bounds.h * YSCALE;
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.strokeRect(sx, sy, sw, sh);
+      } else if (typeof upgTarget.c === 'number') {
+        const sx = OX + GX + upgTarget.c * TILE;
+        const sy = OY + (GY + upgTarget.r * TILE) * YSCALE;
+        const sw = upgTarget.w * TILE;
+        const sh = upgTarget.h * TILE * YSCALE;
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.strokeRect(sx, sy, sw, sh);
+      }
+    } else {
+      const sellTarget = Game.World.getLookedAtSellable();
+      if (sellTarget) {
+        const sx = OX + GX + sellTarget.c * TILE;
+        const sy = OY + (GY + sellTarget.r * TILE) * YSCALE;
+        const sw = sellTarget.w * TILE;
+        const sh = sellTarget.h * TILE * YSCALE;
+        ctx.fillStyle = 'rgba(255, 152, 0, 0.22)';
+        ctx.fillRect(sx, sy, sw, sh);
+        ctx.strokeStyle = '#ff9800';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(sx, sy, sw, sh);
+      }
     }
 
     // 9. Ablage-Palette vor der Baugruppe

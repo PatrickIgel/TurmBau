@@ -67,6 +67,13 @@ Game.Input = {
       btn.addEventListener('pointerleave', set(false));
     });
 
+    document.getElementById('upgradeBtn').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      Game.HUD.openUpgradeModal();
+    });
+
+    document.getElementById('closeUpgradeModal').onclick = () => Game.HUD.closeUpgradeModal();
+
     document.getElementById('sellBtn').addEventListener('pointerdown', e => {
       e.preventDefault();
       Game.World.sellLookedAtStructure();

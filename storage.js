@@ -49,7 +49,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || (saved.version !== 8 && saved.version !== 9)) return false;
+      if (!saved || ![8, 9, 10].includes(saved.version)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -64,26 +64,47 @@ Game.Storage = {
       s.buildDir = saved.buildDir || 'RIGHT';
       s.selectedHotbarSlot = Number(saved.selectedHotbarSlot) || 0;
 
-      if (saved.quarry) Object.assign(s.quarry, saved.quarry);
+      if (saved.quarry) {
+        Object.assign(s.quarry, saved.quarry);
+        if (!s.quarry.upgrades) s.quarry.upgrades = { speed: 0, amount: 0 };
+      }
       if (saved.mines) {
         for (const k of Object.keys(s.mines)) {
-          if (saved.mines[k]) Object.assign(s.mines[k], saved.mines[k]);
+          if (saved.mines[k]) {
+            Object.assign(s.mines[k], saved.mines[k]);
+            if (!s.mines[k].upgrades) s.mines[k].upgrades = { speed: 0, amount: 0 };
+          }
         }
       }
       if (Array.isArray(saved.masonStations) && saved.masonStations.length > 0) {
-        s.masonStations = saved.masonStations;
+        s.masonStations = saved.masonStations.map(st => ({
+          ...st,
+          upgrades: st.upgrades || { speed: 0, amount: 0 }
+        }));
       }
       if (Array.isArray(saved.crusherStations) && saved.crusherStations.length > 0) {
-        s.crusherStations = saved.crusherStations;
+        s.crusherStations = saved.crusherStations.map(st => ({
+          ...st,
+          upgrades: st.upgrades || { speed: 0, amount: 0 }
+        }));
       }
       if (Array.isArray(saved.refinerStations) && saved.refinerStations.length > 0) {
-        s.refinerStations = saved.refinerStations;
+        s.refinerStations = saved.refinerStations.map(st => ({
+          ...st,
+          upgrades: st.upgrades || { speed: 0, amount: 0 }
+        }));
       }
       if (Array.isArray(saved.crates)) {
-        s.crates = saved.crates;
+        s.crates = saved.crates.map(cr => ({
+          ...cr,
+          upgrades: cr.upgrades || { amount: 0 }
+        }));
       }
       if (Array.isArray(saved.conveyors)) {
-        s.conveyors = saved.conveyors;
+        s.conveyors = saved.conveyors.map(cv => ({
+          ...cv,
+          speedLvl: Math.max(0, Math.min(3, Number(cv.speedLvl) || 0))
+        }));
       }
       if (saved.pathCosts && typeof saved.pathCosts === 'object') {
         s.pathCosts = saved.pathCosts;
@@ -155,6 +176,7 @@ Game.Storage = {
     Game.HUD.renderHelperModal();
     Game.HUD.renderBuildModal();
     Game.HUD.renderResourceModal();
+    Game.HUD.closeAllModals();
   },
 
   update(dt) {

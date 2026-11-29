@@ -93,6 +93,17 @@
       </div>
     </div>
 
+    <!-- Gebäude-Upgrade Modal -->
+    <div class="modal-backdrop hidden" id="upgradeModal">
+      <div class="modal-box upgrade-modal-box">
+        <div class="modal-header">
+          <div class="modal-title" id="upgradeModalTitle">GEBÄUDE UPGRADEN</div>
+          <button class="btn-sm danger" id="closeUpgradeModal">SCHLIESSEN</button>
+        </div>
+        <div class="modal-body" id="upgradeModalBody"></div>
+      </div>
+    </div>
+
     <div class="hud-bottom">
       <div class="dpad">
         <button class="ctrl-btn red" data-key="ArrowLeft">LINKS</button>
@@ -107,6 +118,7 @@
       </div>
 
       <div class="dpad">
+        <button class="ctrl-btn upgrade hidden" id="upgradeBtn">UPGRADEN<br><small>GEBÄUDE</small></button>
         <button class="ctrl-btn sell hidden" id="sellBtn">VERKAUFEN<br><small>+0 EUR</small></button>
         <button class="ctrl-btn blue" id="placeBtn" disabled>PLATZIEREN<br><small>TASTE E</small></button>
         <button class="ctrl-btn green" id="actBtn">KLOPFEN<br><small>LEERTASTE</small></button>
