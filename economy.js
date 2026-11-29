@@ -30,8 +30,8 @@ Game.Economy = {
     }
 
     s.money += earned;
-    Game.Entities.spawnDust(wx + 35, wy, 20, tier.top);
-    s.popups.push({ wx: wx + 35, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
+    Game.Entities.spawnDust(wx + 30, wy, 20, tier.top);
+    s.popups.push({ wx: wx + 30, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
     Game.Audio.beep(520, 0.06);
   },
 
@@ -45,10 +45,23 @@ Game.Economy = {
     u.cost = Math.round(u.cost * u.mult);
 
     if (key === 'miners') {
-      s.workers.push({ role: 'MINER', wx: 85 + Math.random() * 30, wy: 80 + Math.random() * 280, prog: 0 });
+      s.workers.push({ role: 'MINER', wx: 76 + Math.random() * 14, wy: -120 + Math.random() * 680, prog: 0 });
+    }
+    if (key === 'masons') {
+      s.workers.push({ role: 'MASON', wx: 515 + Math.random() * 14, wy: 175 + Math.random() * 110, prog: 0 });
     }
     if (key === 'carriers') {
-      s.workers.push({ role: 'CARRIER', wx: 195, wy: 230, carry: 0, state: 'TO_TOWER', route: [], step: 0, rolling: false });
+      s.workers.push({
+        role: 'CARRIER',
+        wx: 155,
+        wy: 245,
+        carry: 0,
+        carryType: null,
+        task: 'IDLE',
+        route: [],
+        step: 0,
+        rolling: false
+      });
     }
 
     Game.Audio.beep(600, 0.08);

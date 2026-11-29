@@ -38,7 +38,9 @@ Game.HUD = {
     document.getElementById('floorTxt').textContent = `${s.floor} (${tier.name})`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
     document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;
-    document.getElementById('storeTxt').textContent = `${s.quarry.stored}/${s.quarry.max}`;
+    document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
+    document.getElementById('masonRawTxt').textContent = `${s.mason.rawInput}/${s.mason.max}`;
+    document.getElementById('cutTxt').textContent = `${s.mason.cutStored}/${s.mason.max}`;
 
     const upgs = Object.values(s.upgrades);
     document.querySelectorAll('.upg-btn').forEach((b, i) => {

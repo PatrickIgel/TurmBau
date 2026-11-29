@@ -7,19 +7,29 @@ Game.World = {
   },
 
   isBlocked(wx, wy) {
-    return wx < 105 || wx > 890 || wy < 25 || wy > 435;
+    if (wx < 85 || wx > 975 || wy < -185 || wy > 640) return true;
+    // Steinmetz-Werkbank selbst ist festes Objekt
+    if (wx > 498 && wx < 546 && wy > 175 && wy < 285) return true;
+    return false;
   },
 
   interactAt(wx, wy, isClick) {
-    if (isClick && wx < 170 && wy > 0 && wy < 450) {
-      Game.Entities.mineClick();
-      return;
+    if (isClick) {
+      if (wx < 135 && wy > -180 && wy < 640) {
+        Game.Entities.mineClick();
+        return;
+      }
+      if (wx >= 445 && wx <= 595 && wy >= 145 && wy <= 315) {
+        Game.Entities.cutClick();
+        return;
+      }
     }
 
     const { GX, GY, TILE, COLS, ROWS, TILES, PATH_COSTS } = Game.Config;
     const c = Math.floor((wx - GX) / TILE);
     const r = Math.floor((wy - GY) / TILE);
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
+    if (Game.Pathfinding.isMasonCell(r, c)) return;
 
     const s = Game.State.data;
     const cur = s.grid[r][c];

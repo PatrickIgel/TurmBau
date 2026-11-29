@@ -4,13 +4,27 @@ Game.Entities = {
   mineClick() {
     const s = Game.State.data;
     const q = s.quarry;
-    if (q.stored >= q.max) return;
+    if (q.rawStored >= q.max) return;
     q.progress += 0.35 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(85, 140 + Math.random() * 160, 20, '#b0bec5');
-    Game.Audio.beep(220, 0.04, 'square');
+    this.spawnDust(75, 160 + Math.random() * 180, 20, '#90a4ae');
+    Game.Audio.beep(200, 0.04, 'square');
     if (q.progress >= 1) {
       q.progress = 0;
-      q.stored++;
+      q.rawStored++;
+    }
+  },
+
+  cutClick() {
+    const s = Game.State.data;
+    const m = s.mason;
+    if (m.rawInput <= 0 || m.cutStored >= m.max) return;
+    m.progress += 0.4 + s.upgrades.mining.lvl * 0.08;
+    this.spawnDust(522, 195 + Math.random() * 70, 32, Game.Economy.getTier().top);
+    Game.Audio.beep(340, 0.04, 'triangle');
+    if (m.progress >= 1) {
+      m.progress = 0;
+      m.rawInput--;
+      m.cutStored++;
     }
   },
 
@@ -32,6 +46,7 @@ Game.Entities = {
     const s = Game.State.data;
     const p = s.player;
     const q = s.quarry;
+    const m = s.mason;
     let dx = 0;
     let dy = 0;
 
@@ -55,86 +70,174 @@ Game.Entities = {
       p.rolling = false;
     }
 
-    if (p.wx < 195) {
-      if (q.stored < q.max) {
+    if (p.carry === 0) p.carryType = null;
+
+    // 1. Steinbruch: Rohsteine schlagen und Rohsteine aufladen
+    if (p.wx < 142) {
+      if (q.rawStored < q.max) {
         q.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
         if (q.progress >= 1) {
           q.progress = 0;
-          q.stored++;
-          this.spawnDust(90, p.wy, 15, '#90a4ae');
+          q.rawStored++;
+          this.spawnDust(75, p.wy, 15, '#90a4ae');
         }
       }
-      while (p.carry < maxCarry && q.stored > 0) {
-        q.stored--;
-        p.carry++;
+      if (p.carryType === null || p.carryType === 'RAW') {
+        while (p.carry < maxCarry && q.rawStored > 0) {
+          q.rawStored--;
+          p.carry++;
+          p.carryType = 'RAW';
+        }
       }
     }
 
-    if (p.wx > 855 && p.carry > 0) {
+    // 2. Steinmetz-Station: Rohsteine abladen, behauen und fertige Bausteine aufladen
+    if (p.wx >= 445 && p.wx <= 595 && p.wy >= 145 && p.wy <= 315) {
+      if (p.carry > 0 && p.carryType === 'RAW') {
+        while (p.carry > 0 && m.rawInput < m.max) {
+          p.carry--;
+          m.rawInput++;
+        }
+        if (p.carry === 0) p.carryType = null;
+        Game.Audio.beep(280, 0.04);
+      }
+
+      if (m.rawInput > 0 && m.cutStored < m.max) {
+        m.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2);
+        if (m.progress >= 1) {
+          m.progress = 0;
+          m.rawInput--;
+          m.cutStored++;
+          this.spawnDust(522, p.wy, 28, Game.Economy.getTier().top);
+          Game.Audio.beep(360, 0.04, 'triangle');
+        }
+      }
+
+      if (p.wx >= 530 && (p.carryType === null || p.carryType === 'CUT')) {
+        while (p.carry < maxCarry && m.cutStored > 0) {
+          m.cutStored--;
+          p.carry++;
+          p.carryType = 'CUT';
+        }
+      }
+    }
+
+    // 3. Turm: Fertige Bausteine einbauen
+    if (p.wx > 955 && p.carry > 0 && p.carryType === 'CUT') {
       Game.Economy.placeBlocks(p.carry, p.wx, p.wy);
       p.carry = 0;
+      p.carryType = null;
     }
   },
 
   updateWorkers(dt, baseSpd, maxCarry) {
     const s = Game.State.data;
     const q = s.quarry;
+    const m = s.mason;
 
     for (const w of s.workers) {
       if (w.role === 'MINER') {
-        if (q.stored < q.max) {
+        if (q.rawStored < q.max) {
           w.prog += dt * (0.4 + s.upgrades.mining.lvl * 0.15);
           if (w.prog >= 1) {
             w.prog = 0;
-            q.stored++;
-            this.spawnDust(w.wx, w.wy, 12, '#b0bec5');
+            q.rawStored++;
+            this.spawnDust(w.wx, w.wy, 12, '#90a4ae');
           }
         }
-      } else if (w.state === 'TO_TOWER') {
-        if (w.carry === 0 && q.stored > 0) {
-          const take = Math.min(maxCarry, q.stored);
-          q.stored -= take;
-          w.carry = take;
-          w.route = Game.Pathfinding.findRoute();
-          w.step = 0;
-          w.rolling = false;
-        } else if (w.carry > 0) {
-          const target = w.route[w.step] || { wx: 865, wy: 230 };
+      } else if (w.role === 'MASON') {
+        if (m.rawInput > 0 && m.cutStored < m.max) {
+          w.prog += dt * (0.45 + s.upgrades.mining.lvl * 0.15);
+          if (w.prog >= 1) {
+            w.prog = 0;
+            m.rawInput--;
+            m.cutStored++;
+            this.spawnDust(522, w.wy, 28, Game.Economy.getTier().top);
+          }
+        }
+      } else {
+        // CARRIER: Transportiert Rohsteine (Bruch -> Metz) und Bausteine (Metz -> Turm)
+        if (!w.task || w.task === 'IDLE') {
+          if (w.wx < 450) {
+            if (q.rawStored > 0 && m.rawInput < m.max) {
+              const take = Math.min(maxCarry, q.rawStored, m.max - m.rawInput);
+              q.rawStored -= take;
+              w.carry = take;
+              w.carryType = 'RAW';
+              w.route = Game.Pathfinding.findRoute(11, 0, 11, 8);
+              w.step = 0;
+              w.task = 'RAW_TO_MASON';
+              w.rolling = false;
+            } else if (m.cutStored > 0) {
+              w.route = Game.Pathfinding.findRoute(11, 0, 11, 12);
+              w.step = 0;
+              w.task = 'GO_MASON_PICKUP';
+              w.rolling = false;
+            }
+          } else {
+            if (m.cutStored > 0) {
+              const take = Math.min(maxCarry, m.cutStored);
+              m.cutStored -= take;
+              w.carry = take;
+              w.carryType = 'CUT';
+              w.route = Game.Pathfinding.findRoute(11, 12, 11, 21);
+              w.step = 0;
+              w.task = 'CUT_TO_TOWER';
+              w.rolling = false;
+            } else {
+              w.route = Game.Pathfinding.findRoute(11, 12, 11, 0);
+              w.step = 0;
+              w.task = 'RETURN_QUARRY';
+              w.rolling = true;
+            }
+          }
+        } else {
+          const target = w.route[w.step];
+          if (!target) {
+            w.task = 'IDLE';
+            continue;
+          }
           const vx = target.wx - w.wx;
           const vy = target.wy - w.wy;
           const d = Math.hypot(vx, vy);
-          const spd = baseSpd * 0.85 * Game.Pathfinding.getSpeedMult(w.wx, w.wy);
+          const spd = baseSpd * (w.rolling ? 1.2 : 0.85) * Game.Pathfinding.getSpeedMult(w.wx, w.wy);
+
           if (d < 8) {
             w.step++;
             if (w.step >= w.route.length) {
-              Game.Economy.placeBlocks(w.carry, w.wx, w.wy);
-              w.carry = 0;
-              w.state = 'RETURN';
-              w.step = w.route.length - 1;
-              w.rolling = true;
+              if (w.task === 'RAW_TO_MASON') {
+                m.rawInput = Math.min(m.max, m.rawInput + w.carry);
+                w.carry = 0;
+                w.carryType = null;
+                w.wx = 595;
+                w.wy = 245;
+                w.task = 'IDLE';
+              } else if (w.task === 'GO_MASON_PICKUP') {
+                w.wx = 595;
+                w.wy = 245;
+                w.task = 'IDLE';
+              } else if (w.task === 'CUT_TO_TOWER') {
+                Game.Economy.placeBlocks(w.carry, w.wx, w.wy);
+                w.carry = 0;
+                w.carryType = null;
+                w.route = Game.Pathfinding.findRoute(11, 21, 11, 12);
+                w.step = 0;
+                w.task = 'RETURN_MASON';
+                w.rolling = true;
+              } else if (w.task === 'RETURN_MASON') {
+                w.rolling = false;
+                w.task = 'IDLE';
+              } else if (w.task === 'RETURN_QUARRY') {
+                w.wx = 155;
+                w.wy = 245;
+                w.rolling = false;
+                w.task = 'IDLE';
+              }
             }
           } else {
             w.wx += (vx / d) * spd * dt;
             w.wy += (vy / d) * spd * dt;
           }
-        }
-      } else {
-        const target = w.route[w.step] || { wx: 195, wy: 230 };
-        const vx = target.wx - w.wx;
-        const vy = target.wy - w.wy;
-        const d = Math.hypot(vx, vy);
-        const spd = baseSpd * 1.2 * Game.Pathfinding.getSpeedMult(w.wx, w.wy);
-        if (d < 8) {
-          w.step--;
-          if (w.step < 0) {
-            w.wx = 195;
-            w.wy = 230;
-            w.state = 'TO_TOWER';
-            w.rolling = false;
-          }
-        } else {
-          w.wx += (vx / d) * spd * dt;
-          w.wy += (vy / d) * spd * dt;
         }
       }
     }

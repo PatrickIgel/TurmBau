@@ -6,15 +6,21 @@ Game.Config = {
   OX: 60,
   OY: 215,
   YSCALE: 0.62,
-  TILE: 50,
-  GX: 220,
-  GY: 30,
-  COLS: 13,
-  ROWS: 8,
+  TILE: 38,
+  GX: 136,
+  GY: -190,
+  COLS: 22,
+  ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
   FLOORS_PER_TIER: 5,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v1',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v3',
   AUTO_SAVE_INTERVAL: 10,
+  MASON_GRID: {
+    C_MIN: 9,
+    C_MAX: 11,
+    R_MIN: 9,
+    R_MAX: 12
+  },
   TILES: {
     GRASS: 0,
     PATH: 1

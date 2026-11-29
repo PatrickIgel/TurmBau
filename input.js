@@ -4,12 +4,21 @@ Game.Input = {
   keys: {},
   painting: false,
 
+  triggerAction() {
+    const p = Game.State.data.player;
+    if (p.wx >= 445 && p.wx <= 595 && p.wy >= 145 && p.wy <= 315) {
+      Game.Entities.cutClick();
+    } else {
+      Game.Entities.mineClick();
+    }
+  },
+
   init(canvas) {
     window.addEventListener('keydown', e => {
       this.keys[e.key] = true;
       if (e.code === 'Space') {
         e.preventDefault();
-        Game.Entities.mineClick();
+        this.triggerAction();
       }
     });
 
@@ -31,7 +40,7 @@ Game.Input = {
 
     document.getElementById('actBtn').addEventListener('pointerdown', e => {
       e.preventDefault();
-      Game.Entities.mineClick();
+      this.triggerAction();
     });
 
     document.getElementById('toolMove').onclick = () => Game.World.setTool('MOVE');

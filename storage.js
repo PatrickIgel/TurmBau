@@ -13,6 +13,7 @@ Game.Storage = {
         placedInFloor: s.placedInFloor,
         sound: s.sound,
         quarry: s.quarry,
+        mason: s.mason,
         tower: s.tower,
         grid: s.grid,
         player: s.player,
@@ -32,7 +33,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 1) return false;
+      if (!saved || saved.version !== 3) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -40,17 +41,22 @@ Game.Storage = {
       s.placedInFloor = Math.max(0, Math.min(63, Number(saved.placedInFloor) || 0));
       s.sound = saved.sound !== undefined ? Boolean(saved.sound) : true;
       if (saved.quarry) Object.assign(s.quarry, saved.quarry);
+      if (saved.mason) Object.assign(s.mason, saved.mason);
       if (saved.tower && Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
         s.tower.grid = saved.tower.grid;
       }
-      if (Array.isArray(saved.grid) && saved.grid.length === Game.Config.ROWS) {
+      if (Array.isArray(saved.grid) && saved.grid.length === Game.Config.ROWS && saved.grid[0].length === Game.Config.COLS) {
         s.grid = saved.grid;
       }
       if (saved.player) Object.assign(s.player, saved.player);
       if (Array.isArray(saved.workers)) s.workers = saved.workers;
       if (saved.upgrades) {
         for (const k of Object.keys(s.upgrades)) {
-          if (saved.upgrades[k]) Object.assign(s.upgrades[k], saved.upgrades[k]);
+          if (saved.upgrades[k]) {
+            const keepName = s.upgrades[k].name;
+            Object.assign(s.upgrades[k], saved.upgrades[k]);
+            s.upgrades[k].name = keepName;
+          }
         }
       }
       Game.State.data = s;
