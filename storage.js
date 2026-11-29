@@ -13,6 +13,9 @@ Game.Storage = {
         placedInFloor: s.placedInFloor,
         sound: s.sound,
         quarry: s.quarry,
+        mines: s.mines,
+        crusher: s.crusher,
+        refiner: s.refiner,
         masonStations: s.masonStations,
         nextStationId: s.nextStationId,
         buildShopCosts: s.buildShopCosts,
@@ -39,7 +42,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 5) return false;
+      if (!saved || saved.version !== 6) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -52,6 +55,14 @@ Game.Storage = {
       s.selectedHotbarSlot = Number(saved.selectedHotbarSlot) || 0;
 
       if (saved.quarry) Object.assign(s.quarry, saved.quarry);
+      if (saved.mines) {
+        for (const k of Object.keys(s.mines)) {
+          if (saved.mines[k]) Object.assign(s.mines[k], saved.mines[k]);
+        }
+      }
+      if (saved.crusher) Object.assign(s.crusher, saved.crusher);
+      if (saved.refiner) Object.assign(s.refiner, saved.refiner);
+
       if (Array.isArray(saved.masonStations) && saved.masonStations.length > 0) {
         s.masonStations = saved.masonStations;
       }
@@ -62,17 +73,24 @@ Game.Storage = {
         if (Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
           s.tower.grid = saved.tower.grid;
         }
-        s.tower.staged = Number(saved.tower.staged) || 0;
+        if (Array.isArray(saved.tower.staged)) {
+          s.tower.staged = saved.tower.staged;
+        }
         s.tower.maxStaged = Number(saved.tower.maxStaged) || 25;
       }
       if (Array.isArray(saved.grid) && saved.grid.length === Game.Config.ROWS && saved.grid[0].length === Game.Config.COLS) {
         s.grid = saved.grid;
       }
-      if (saved.player) Object.assign(s.player, saved.player);
+      if (saved.player) {
+        Object.assign(s.player, saved.player);
+        if (!Array.isArray(s.player.carryItems)) s.player.carryItems = [];
+      }
       if (Array.isArray(saved.workers)) {
         s.workers = saved.workers.map(w => {
-          if (w.stats && !w.stats.build) {
-            w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
+          if (!Array.isArray(w.carryItems)) w.carryItems = [];
+          if (w.stats) {
+            if (!w.stats.build) w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
+            if (!w.stats.refine) w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
           }
           return w;
         });
@@ -103,6 +121,7 @@ Game.Storage = {
     Game.HUD.syncButtons();
     Game.HUD.renderHelperModal();
     Game.HUD.renderBuildModal();
+    Game.HUD.renderResourceModal();
   },
 
   update(dt) {

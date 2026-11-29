@@ -12,8 +12,7 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  FLOORS_PER_TIER: 5,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v5',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v6',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
@@ -22,7 +21,94 @@ Game.Config = {
     MASON: 'Steinmetz',
     CARRIER_MASON: 'Träger zum Steinmetz',
     CARRIER_TOWER: 'Träger zur Baugruppe',
-    BUILDER: 'Bauarbeiter'
+    BUILDER: 'Bauarbeiter',
+    ORE_MINER: 'Erz-Minenarbeiter',
+    CRUSHER_WORKER: 'Zerkleinerer & Veredler'
+  },
+  // Basis-Baustein (polierter Sandstein) + 5 veredelte Edelstein-Bloecke
+  BLOCK_TYPES: {
+    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1 },
+    LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4 },
+    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#b87333', top: '#e0a96d', val: 15 },
+    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#90a4ae', top: '#e1f5fe', val: 45 },
+    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120 },
+    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450 }
+  },
+  // 5 freischaltbare Minen am oberen Spielfeldrand
+  MINES: {
+    LIME: {
+      id: 'LIME',
+      name: 'Kalk-Mine',
+      shortName: 'Kalk',
+      unlockCost: 100,
+      wx: 215,
+      wy: 14,
+      front: '#b0bec5',
+      top: '#eceff1',
+      dust: '#ffffff',
+      blockType: 'LIME'
+    },
+    BRONZE: {
+      id: 'BRONZE',
+      name: 'Bronze-Mine',
+      shortName: 'Bronze',
+      unlockCost: 1000,
+      wx: 325,
+      wy: 14,
+      front: '#8d5524',
+      top: '#d49a6a',
+      dust: '#e0a96d',
+      blockType: 'BRONZE'
+    },
+    SILVER: {
+      id: 'SILVER',
+      name: 'Silber-Mine',
+      shortName: 'Silber',
+      unlockCost: 5000,
+      wx: 435,
+      wy: 14,
+      front: '#78909c',
+      top: '#cfd8dc',
+      dust: '#e1f5fe',
+      blockType: 'SILVER'
+    },
+    GOLD: {
+      id: 'GOLD',
+      name: 'Gold-Mine',
+      shortName: 'Gold',
+      unlockCost: 10000,
+      wx: 545,
+      wy: 14,
+      front: '#ff8f00',
+      top: '#ffd54f',
+      dust: '#ffe082',
+      blockType: 'GOLD'
+    },
+    DIAMOND: {
+      id: 'DIAMOND',
+      name: 'Diamant-Mine',
+      shortName: 'Diamant',
+      unlockCost: 100000,
+      wx: 655,
+      wy: 14,
+      front: '#00838f',
+      top: '#4dd0e1',
+      dust: '#84ffff',
+      blockType: 'DIAMOND'
+    }
+  },
+  // Zerkleinerer & Veredler im oberen Bereich unterhalb der Minen
+  CRUSHER: {
+    wx: 295,
+    wy: 92,
+    w: 75,
+    h: 56
+  },
+  REFINER: {
+    wx: 515,
+    wy: 92,
+    w: 90,
+    h: 64
   },
   BUILD_ITEMS: {
     PATH: {
@@ -38,7 +124,7 @@ Game.Config = {
       id: 'MASON',
       name: 'Steinmetz-Station (3×3)',
       shortName: 'METZ 3×3',
-      desc: 'Behaut Rohsteine zu fertigen Bausteinen (3×3 Rasterfelder).',
+      desc: 'Behaut Rohsteine zu polierten Bausteinen (3×3 Rasterfelder).',
       baseCost: 35,
       mult: 1.8,
       comingSoon: false
@@ -72,12 +158,5 @@ Game.Config = {
   TILES: {
     GRASS: 0,
     PATH: 1
-  },
-  TIERS: [
-    { name: 'Sandstein', front: '#d9a05b', top: '#f5d293', val: 1 },
-    { name: 'Kalkstein', front: '#cfd8dc', top: '#eceff1', val: 3 },
-    { name: 'Granit', front: '#78909c', top: '#b0bec5', val: 8 },
-    { name: 'Marmor', front: '#f48fb1', top: '#fce4ec', val: 20 },
-    { name: 'Goldblock', front: '#ffb300', top: '#ffe082', val: 50 }
-  ]
+  }
 };

@@ -6,6 +6,19 @@ Game.Input = {
 
   triggerAction() {
     const p = Game.State.data.player;
+    const mine = Game.World.getMineAt(p.wx, p.wy, 16);
+    if (mine && mine.state.unlocked) {
+      Game.Entities.oreMineClick(mine.key);
+      return;
+    }
+    if (Game.World.isAtCrusher(p.wx, p.wy, 14)) {
+      Game.Entities.crushClick();
+      return;
+    }
+    if (Game.World.isAtRefiner(p.wx, p.wy, 14)) {
+      Game.Entities.refineClick();
+      return;
+    }
     const st = Game.World.getStationAt(p.wx, p.wy, 16);
     if (st) {
       Game.Entities.cutClick(st);
@@ -32,6 +45,7 @@ Game.Input = {
       if (e.key === 'Escape') {
         Game.HUD.closeHelperModal();
         Game.HUD.closeBuildModal();
+        Game.HUD.closeResourceModal();
       }
     });
 
@@ -71,6 +85,9 @@ Game.Input = {
 
     document.getElementById('buildShopBtn').onclick = () => Game.HUD.openBuildModal();
     document.getElementById('closeBuildModal').onclick = () => Game.HUD.closeBuildModal();
+
+    document.getElementById('resourceShopBtn').onclick = () => Game.HUD.openResourceModal();
+    document.getElementById('closeResourceModal').onclick = () => Game.HUD.closeResourceModal();
 
     document.getElementById('soundBtn').onclick = () => {
       Game.Audio.toggle();

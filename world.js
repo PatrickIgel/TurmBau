@@ -10,7 +10,7 @@ Game.World = {
     const { GX, GY, TILE } = Game.Config;
     const x1 = GX + st.c * TILE;
     const y1 = GY + st.r * TILE;
-    const size = 3 * TILE; // 3x3 Felder = 75x75
+    const size = 3 * TILE;
     return {
       x1,
       y1,
@@ -33,6 +33,25 @@ Game.World = {
     return null;
   },
 
+  getMineAt(wx, wy, pad = 14) {
+    for (const [key, def] of Object.entries(Game.Config.MINES)) {
+      if (wx >= def.wx - pad && wx <= def.wx + 75 + pad && wy >= def.wy - pad && wy <= def.wy + 38 + pad) {
+        return { key, def, state: Game.State.data.mines[key] };
+      }
+    }
+    return null;
+  },
+
+  isAtCrusher(wx, wy, pad = 14) {
+    const c = Game.Config.CRUSHER;
+    return wx >= c.wx - pad && wx <= c.wx + c.w + pad && wy >= c.wy - pad && wy <= c.wy + c.h + pad;
+  },
+
+  isAtRefiner(wx, wy, pad = 14) {
+    const r = Game.Config.REFINER;
+    return wx >= r.wx - pad && wx <= r.wx + r.w + pad && wy >= r.wy - pad && wy <= r.wy + r.h + pad;
+  },
+
   getSelectedInventoryKey() {
     const s = Game.State.data;
     const keys = Object.keys(s.inventory);
@@ -52,17 +71,20 @@ Game.World = {
 
     if (key === 'PATH') {
       const valid = !Game.Pathfinding.isMasonCell(r, c)
+        && !Game.Pathfinding.isUpperMachineCell(r, c)
         && Game.State.data.grid[r][c] !== Game.Config.TILES.PATH;
       return { key: 'PATH', c, r, w: 1, h: 1, valid };
     }
 
     if (key === 'MASON') {
       const sc = Math.max(0, Math.min(COLS - 3, c - 1));
-      const sr = Math.max(0, Math.min(ROWS - 3, r - 1));
+      const sr = Math.max(6, Math.min(ROWS - 3, r - 1));
       let valid = true;
       for (let rr = sr; rr < sr + 3; rr++) {
         for (let cc = sc; cc < sc + 3; cc++) {
-          if (Game.Pathfinding.isMasonCell(rr, cc)) valid = false;
+          if (Game.Pathfinding.isMasonCell(rr, cc) || Game.Pathfinding.isUpperMachineCell(rr, cc)) {
+            valid = false;
+          }
         }
       }
       return { key: 'MASON', c: sc, r: sr, w: 3, h: 3, valid };
@@ -148,7 +170,7 @@ Game.World = {
   },
 
   isBlocked(wx, wy) {
-    const inMain = wx >= 85 && wx <= 805 && wy >= 5 && wy <= 545;
+    const inMain = wx >= 85 && wx <= 805 && wy >= 38 && wy <= 545;
     const inTower = this.isInsideTowerArea(wx, wy);
     if (!inMain && !inTower) return true;
 
@@ -158,6 +180,19 @@ Game.World = {
         return true;
       }
     }
+
+    // Zerkleinerer-Kern blockieren
+    const cr = Game.Config.CRUSHER;
+    if (wx > cr.wx + 12 && wx < cr.wx + cr.w - 12 && wy > cr.wy + 10 && wy < cr.wy + cr.h - 10) {
+      return true;
+    }
+
+    // Veredler-Kern blockieren
+    const rf = Game.Config.REFINER;
+    if (wx > rf.wx + 16 && wx < rf.wx + rf.w - 16 && wy > rf.wy + 10 && wy < rf.wy + rf.h - 10) {
+      return true;
+    }
+
     return false;
   },
 
@@ -165,8 +200,25 @@ Game.World = {
     const s = Game.State.data;
 
     if (isClick) {
-      if (wx < 145 && wy > 0 && wy < 550) {
+      if (wx < 145 && wy > 35 && wy < 550) {
         Game.Entities.mineClick();
+        return;
+      }
+      const mine = this.getMineAt(wx, wy, 6);
+      if (mine) {
+        if (mine.state.unlocked) {
+          Game.Entities.oreMineClick(mine.key);
+        } else {
+          Game.HUD.openResourceModal();
+        }
+        return;
+      }
+      if (this.isAtCrusher(wx, wy, 6)) {
+        Game.Entities.crushClick();
+        return;
+      }
+      if (this.isAtRefiner(wx, wy, 6)) {
+        Game.Entities.refineClick();
         return;
       }
       const st = this.getStationAt(wx, wy, 4);
@@ -186,7 +238,6 @@ Game.World = {
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
 
     if (s.tool === 'ERASE') {
-      // Zusätzliche Steinmetz-Stationen abreissen (erste Station bleibt erhalten)
       if (isClick && s.masonStations.length > 1) {
         for (let i = 1; i < s.masonStations.length; i++) {
           const st = s.masonStations[i];

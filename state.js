@@ -17,15 +17,42 @@ Game.State = {
     return grid;
   },
 
+  createDefaultMines() {
+    const mines = {};
+    for (const key of Object.keys(Game.Config.MINES)) {
+      mines[key] = {
+        unlocked: false,
+        stored: 0,
+        max: 15,
+        progress: 0
+      };
+    }
+    return mines;
+  },
+
   createDefaultState() {
     return {
-      version: 5,
+      version: 6,
       money: 10,
       floor: 1,
       placedInFloor: 0,
       sound: true,
       tool: 'MOVE',
       quarry: { rawStored: 3, max: 25, progress: 0 },
+      mines: this.createDefaultMines(),
+      crusher: {
+        oreQueue: [],   // z.B. ['LIME', 'GOLD'] -> Rohstoff-Bloecke zum Zermahlen
+        dustStored: [], // fertige Staub-Koerbe zum Abholen
+        max: 20,
+        progress: 0
+      },
+      refiner: {
+        stoneInput: 0,   // polierte Steine als Basis
+        dustQueue: [],   // Staub-Koerbe zum Veredeln
+        refinedStored: [], // fertige edle Bloecke (z.B. ['LIME', 'BRONZE'])
+        max: 25,
+        progress: 0
+      },
       masonStations: [
         { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0 }
       ],
@@ -40,12 +67,14 @@ Game.State = {
       },
       selectedHotbarSlot: 0,
       tower: {
-        grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(false),
-        staged: 0,
+        // Jedes Feld enthaelt null (leer) oder BlockType-String ('STONE', 'LIME', 'BRONZE', 'SILVER', 'GOLD', 'DIAMOND')
+        grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(null),
+        staged: [], // Array von BlockType-Strings vor der Baugruppe
         maxStaged: 25
       },
       grid: this.createInitialGrid(),
-      player: { wx: 165, wy: 285, dir: 1, carry: 0, carryType: null, rolling: false },
+      // carryItems: Array von Item-Objekten, z.B. { kind: 'RAW' | 'CUT' | 'ORE_BLOCK' | 'DUST_BASKET' | 'REFINED_BLOCK', mat?: 'LIME'|... }
+      player: { wx: 165, wy: 285, dir: 1, carryItems: [], rolling: false },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
       nextHelperId: 1,
       workers: [],

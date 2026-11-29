@@ -11,14 +11,16 @@
     <div class="hud-top">
       <div class="panel">
         <div>GELD: <span id="moneyTxt">0 EUR</span></div>
-        <div>ETAGE: <span id="floorTxt">1 (Sandstein)</span></div>
+        <div>ETAGE: <span id="floorTxt">1</span></div>
         <div>SCHICHT: <span id="layerTxt">0/64</span><div class="bar-wrap"><div class="bar-fill" id="layerBar"></div></div></div>
         <div>BRUCH: <span id="rawTxt">0/25</span></div>
         <div>METZ: <span id="masonRawTxt">0/25</span> | <span id="cutTxt">0/25</span></div>
+        <div>VEREDLER: <span id="refinerTxt">0/25</span></div>
       </div>
       <div class="panel">
         <button class="btn-sm active" id="toolMove">STEUERN</button>
         <button class="btn-sm" id="toolErase">ABRISS</button>
+        <button class="btn-sm resource-shop-btn" id="resourceShopBtn">ROHSTOFF-SHOP</button>
         <button class="btn-sm build-shop-btn" id="buildShopBtn">BAU-SHOP</button>
         <button class="btn-sm shop-btn" id="helperShopBtn">HELFER-SHOP (<span id="helperCountTxt">0</span>)</button>
         <button class="btn-sm" id="soundBtn">TON: AN</button>
@@ -50,6 +52,17 @@
           <button class="btn-sm danger" id="closeBuildModal">SCHLIESSEN</button>
         </div>
         <div class="modal-body" id="buildModalBody"></div>
+      </div>
+    </div>
+
+    <!-- Rohstoff-Shop Modal -->
+    <div class="modal-backdrop hidden" id="resourceModal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="modal-title">ROHSTOFF-SHOP (MINEN FREISCHALTEN)</div>
+          <button class="btn-sm danger" id="closeResourceModal">SCHLIESSEN</button>
+        </div>
+        <div class="modal-body" id="resourceModalBody"></div>
       </div>
     </div>
 

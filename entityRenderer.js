@@ -12,7 +12,7 @@ Game.EntityRenderer = {
     return 0;
   },
 
-  drawHedgehog(ctx, wx, wy, wz, dir, carryCount, carryType, rolling, isPlayer) {
+  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, rolling, isPlayer) {
     const { toScreen, drawBox } = Game.Projection;
     const s = toScreen(wx, wy, wz);
 
@@ -61,11 +61,33 @@ Game.EntityRenderer = {
     ctx.fill();
     ctx.restore();
 
-    const tier = Game.Economy.getTier();
-    const cFront = carryType === 'RAW' ? '#607d8b' : tier.front;
-    const cTop = carryType === 'RAW' ? '#b0bec5' : tier.top;
-    for (let i = 0; i < carryCount; i++) {
-      drawBox(ctx, wx - 10, wy - 10, wz + 20 + i * 13, 20, 20, 12, cFront, cTop);
+    // Getragene Items auf dem Ruecken stapeln (Rohstein, Erz-Block, Staub-Korb, polierter/edler Block)
+    if (!Array.isArray(carryItems)) return;
+    for (let i = 0; i < carryItems.length; i++) {
+      const it = carryItems[i];
+      let cFront = '#607d8b';
+      let cTop = '#b0bec5';
+      let w = 20;
+      let h = 12;
+
+      if (it.kind === 'PLACEABLE_BLOCK') {
+        const bDef = Game.Economy.getBlockDef(it.blockType || 'STONE');
+        cFront = bDef.front;
+        cTop = bDef.top;
+      } else if (it.kind === 'ORE_BLOCK') {
+        const mDef = Game.Config.MINES[it.mat];
+        cFront = mDef ? mDef.front : '#607d8b';
+        cTop = mDef ? mDef.top : '#b0bec5';
+        w = 18;
+      } else if (it.kind === 'DUST_BASKET') {
+        const mDef = Game.Config.MINES[it.mat];
+        cFront = '#6d4c41';
+        cTop = mDef ? mDef.dust : '#ffffff';
+        w = 16;
+        h = 10;
+      }
+
+      drawBox(ctx, wx - w / 2, wy - w / 2, wz + 20 + i * 13, w, w, h, cFront, cTop);
     }
   },
 
@@ -76,7 +98,7 @@ Game.EntityRenderer = {
     const actors = [...s.workers, { ...s.player, isPlayer: true }].sort((a, b) => a.wy - b.wy);
     actors.forEach(a => {
       const wz = this.getActorZ(a.wx, a.wy);
-      this.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carry || 0, a.carryType, a.rolling, !!a.isPlayer);
+      this.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], a.rolling, !!a.isPlayer);
     });
 
     s.particles.forEach(pt => {

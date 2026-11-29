@@ -1,42 +1,33 @@
 window.Game = window.Game || {};
 
 Game.Economy = {
-  getTier() {
-    const { TIERS, FLOORS_PER_TIER } = Game.Config;
-    const idx = Math.min(TIERS.length - 1, Math.floor((Game.State.data.floor - 1) / FLOORS_PER_TIER));
-    return TIERS[idx];
+  getBlockDef(blockType) {
+    return Game.Config.BLOCK_TYPES[blockType] || Game.Config.BLOCK_TYPES.STONE;
   },
 
-  placeBlockAt(idx, wx, wy) {
+  placeBlockAt(idx, wx, wy, blockType = 'STONE') {
     const s = Game.State.data;
     if (idx < 0 || idx >= Game.Config.BLOCKS_PER_FLOOR || s.tower.grid[idx]) return false;
 
-    const tier = this.getTier();
-    s.tower.grid[idx] = true;
+    const bDef = this.getBlockDef(blockType);
+    s.tower.grid[idx] = bDef.id;
     s.placedInFloor++;
-    const earned = Math.max(1, Math.round(tier.val * (1 + s.upgrades.crane.lvl * 0.25)));
+    const earned = Math.max(1, Math.round(bDef.val * (1 + s.upgrades.crane.lvl * 0.25)));
 
+    // Neue Etage startet sauber ohne Seltenheits-Wechsel
     if (s.placedInFloor >= Game.Config.BLOCKS_PER_FLOOR) {
       s.floor++;
       s.placedInFloor = 0;
-      s.tower.grid.fill(false);
+      s.tower.grid.fill(null);
       Game.Audio.beep(660, 0.2, 'sine');
       Game.Storage.save();
     }
 
     s.money += earned;
-    Game.Entities.spawnDust(wx, wy, 20, tier.top);
+    Game.Entities.spawnDust(wx, wy, 20, bDef.top);
     s.popups.push({ wx, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
     Game.Audio.beep(520, 0.06);
     return true;
-  },
-
-  placeBlocks(count, wx, wy) {
-    for (let i = 0; i < count; i++) {
-      const idx = Game.State.data.tower.grid.findIndex(v => !v);
-      if (idx === -1) break;
-      this.placeBlockAt(idx, wx, wy);
-    }
   },
 
   buyUpgrade(key) {
@@ -50,6 +41,23 @@ Game.Economy = {
 
     Game.Audio.beep(600, 0.08);
     Game.HUD.renderUpgrades();
+    Game.Storage.save();
+    return true;
+  },
+
+  unlockMine(mineKey) {
+    const s = Game.State.data;
+    const def = Game.Config.MINES[mineKey];
+    const mState = s.mines[mineKey];
+    if (!def || !mState || mState.unlocked) return false;
+    if (s.money < def.unlockCost) return false;
+
+    s.money -= def.unlockCost;
+    mState.unlocked = true;
+    mState.stored = 2; // Startvorrat von 2 Erz-Bloecken
+
+    Game.Audio.beep(700, 0.14, 'sine');
+    Game.HUD.renderResourceModal();
     Game.Storage.save();
     return true;
   },
@@ -68,7 +76,6 @@ Game.Economy = {
       s.buildShopCosts[itemKey] = Math.round(cost * def.mult);
     }
 
-    // Automatisch den Slot mit dem gekauften Gegenstand auswaehlen
     const keys = Object.keys(s.inventory);
     const slotIdx = keys.indexOf(itemKey);
     if (slotIdx !== -1) {
@@ -97,20 +104,21 @@ Game.Economy = {
       wx: 76 + Math.random() * 14,
       wy: 40 + Math.random() * 470,
       prog: 0,
-      carry: 0,
-      carryType: null,
+      carryItems: [],
       task: 'IDLE',
       targetIdx: -1,
       targetStationId: null,
+      targetMineKey: null,
       route: [],
       step: 0,
       rolling: false,
       stats: {
-        speed: { lvl: 1, cost: 8,  mult: 1.55 },
-        carry: { lvl: 1, cost: 12, mult: 1.75 },
-        mine:  { lvl: 1, cost: 10, mult: 1.6 },
-        mason: { lvl: 1, cost: 10, mult: 1.6 },
-        build: { lvl: 1, cost: 10, mult: 1.6 }
+        speed:  { lvl: 1, cost: 8,  mult: 1.55 },
+        carry:  { lvl: 1, cost: 12, mult: 1.75 },
+        mine:   { lvl: 1, cost: 10, mult: 1.6 },
+        mason:  { lvl: 1, cost: 10, mult: 1.6 },
+        build:  { lvl: 1, cost: 10, mult: 1.6 },
+        refine: { lvl: 1, cost: 12, mult: 1.65 }
       }
     };
 
@@ -127,18 +135,24 @@ Game.Economy = {
     const w = s.workers.find(item => item.id === helperId);
     if (!w || w.role === newRole) return false;
 
-    if (w.carry > 0) {
-      if (w.carryType === 'RAW') {
-        s.quarry.rawStored = Math.min(s.quarry.max, s.quarry.rawStored + w.carry);
-      } else if (w.carryType === 'CUT') {
-        if (w.role === 'BUILDER') {
-          s.tower.staged = Math.min(s.tower.maxStaged, s.tower.staged + w.carry);
-        } else if (s.masonStations[0]) {
-          s.masonStations[0].cutStored = Math.min(s.masonStations[0].max, s.masonStations[0].cutStored + w.carry);
+    // Getragene Items sicher ins entsprechende Lager zuruecklegen
+    if (Array.isArray(w.carryItems) && w.carryItems.length > 0) {
+      for (const it of w.carryItems) {
+        if (it.kind === 'RAW') {
+          s.quarry.rawStored = Math.min(s.quarry.max, s.quarry.rawStored + 1);
+        } else if (it.kind === 'PLACEABLE_BLOCK') {
+          if (w.role === 'BUILDER') {
+            s.tower.staged.push(it.blockType || 'STONE');
+          } else if (s.masonStations[0]) {
+            s.masonStations[0].cutStored = Math.min(s.masonStations[0].max, s.masonStations[0].cutStored + 1);
+          }
+        } else if (it.kind === 'ORE_BLOCK' && it.mat && s.mines[it.mat]) {
+          s.mines[it.mat].stored = Math.min(s.mines[it.mat].max, s.mines[it.mat].stored + 1);
+        } else if (it.kind === 'DUST_BASKET' && it.mat) {
+          s.crusher.dustStored.push(it.mat);
         }
       }
-      w.carry = 0;
-      w.carryType = null;
+      w.carryItems = [];
     }
 
     w.role = newRole;
@@ -146,6 +160,7 @@ Game.Economy = {
     w.task = 'IDLE';
     w.targetIdx = -1;
     w.targetStationId = null;
+    w.targetMineKey = null;
     w.route = [];
     w.step = 0;
     w.rolling = false;
@@ -169,6 +184,12 @@ Game.Economy = {
     } else if (newRole === 'BUILDER') {
       w.wx = 780;
       w.wy = 280;
+    } else if (newRole === 'ORE_MINER') {
+      w.wx = 240;
+      w.wy = 62;
+    } else if (newRole === 'CRUSHER_WORKER') {
+      w.wx = 420;
+      w.wy = 125;
     }
 
     Game.Audio.beep(480, 0.06);

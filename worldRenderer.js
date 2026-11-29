@@ -2,26 +2,26 @@ window.Game = window.Game || {};
 
 Game.WorldRenderer = {
   draw(ctx) {
-    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, TIERS, FLOORS_PER_TIER, TOWER } = Game.Config;
+    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, CRUSHER, REFINER, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
     const s = Game.State.data;
-    const tier = Game.Economy.getTier();
+    const stoneDef = BLOCK_TYPES.STONE;
 
     // Gesamte Bildschirmflaeche mit gruenem Gras fuellen
     ctx.fillStyle = '#7cb342';
     ctx.fillRect(0, 0, W, H);
 
     // 1. Steinbruch & quadratisches Rohstein-Lager (Links)
-    drawBox(ctx, 10, 10, 0, 58, 530, 50, '#455a64', '#78909c');
+    drawBox(ctx, 10, 45, 0, 58, 495, 50, '#455a64', '#78909c');
     for (let i = 0; i < s.quarry.rawStored; i++) {
       const col = i % 2;
-      const row = Math.floor((i % 26) / 2);
-      const lvl = Math.floor(i / 26);
-      drawBox(ctx, 84 + col * 24, 24 + row * 38, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
+      const row = Math.floor((i % 24) / 2);
+      const lvl = Math.floor(i / 24);
+      drawBox(ctx, 84 + col * 24, 54 + row * 38, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
     }
 
-    // 2. Quadratisches Boden-Raster & Wege
-    for (let r = 0; r < ROWS; r++) {
+    // 2. Quadratisches Boden-Raster & Wege (ab Reihe 6, oberer Rand ist Produktionszone)
+    for (let r = 6; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (Game.Pathfinding.isMasonCell(r, c)) continue;
         const wx = GX + c * TILE;
@@ -42,6 +42,81 @@ Game.WorldRenderer = {
       }
     }
 
+    // 3. 5 Rohstoff-Minen am oberen Spielfeldrand (Kalk, Bronze, Silber, Gold, Diamant)
+    ctx.font = 'bold 11px sans-serif';
+    for (const [key, def] of Object.entries(MINES)) {
+      const mState = s.mines[key];
+      const unlocked = mState && mState.unlocked;
+      const frontCol = unlocked ? def.front : '#37474f';
+      const topCol = unlocked ? def.top : '#546e7a';
+
+      drawBox(ctx, def.wx, def.wy, 0, 75, 36, 26, frontCol, topCol);
+
+      // Beschriftung ueber der Mine
+      const labelPos = toScreen(def.wx + 4, def.wy - 4, 28);
+      ctx.fillStyle = '#111';
+      ctx.fillText(unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`, labelPos.x + 1, labelPos.y + 1);
+      ctx.fillStyle = unlocked ? '#ffd54f' : '#cfd8dc';
+      ctx.fillText(unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`, labelPos.x, labelPos.y);
+
+      if (unlocked) {
+        for (let i = 0; i < mState.stored; i++) {
+          const col = i % 5;
+          const lvl = Math.floor(i / 5);
+          drawBox(ctx, def.wx + 5 + col * 13, def.wy + 38, lvl * 9, 11, 11, 8, def.front, def.top);
+        }
+      }
+    }
+
+    // 4. Zerkleinerer (Erz-Bloecke -> Staub-Koerbe)
+    drawBox(ctx, CRUSHER.wx, CRUSHER.wy, 0, CRUSHER.w, CRUSHER.h, 22, '#263238', '#455a64');
+    const crLabel = toScreen(CRUSHER.wx + 2, CRUSHER.wy - 4, 24);
+    ctx.fillStyle = '#111';
+    ctx.fillText(`ZERKLEINERER (${s.crusher.oreQueue.length})`, crLabel.x + 1, crLabel.y + 1);
+    ctx.fillStyle = '#80deea';
+    ctx.fillText(`ZERKLEINERER (${s.crusher.oreQueue.length})`, crLabel.x, crLabel.y);
+
+    // Fertige Staub-Koerbe rechts neben dem Zerkleinerer
+    for (let i = 0; i < s.crusher.dustStored.length; i++) {
+      const mat = s.crusher.dustStored[i];
+      const mDef = MINES[mat];
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      drawBox(ctx, CRUSHER.wx + CRUSHER.w + 4 + col * 12, CRUSHER.wy + 4 + row * 12, 0, 10, 10, 9, '#6d4c41', mDef ? mDef.dust : '#fff');
+    }
+    if (s.crusher.progress > 0) {
+      const barPos = toScreen(CRUSHER.wx + 12, CRUSHER.wy + 12, 26);
+      ctx.fillStyle = '#111';
+      ctx.fillRect(barPos.x, barPos.y, 48, 7);
+      ctx.fillStyle = '#80deea';
+      ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.crusher.progress), 5);
+    }
+
+    // 5. Veredler (Polierte Steine + Staub-Koerbe -> Edle Bloecke)
+    drawBox(ctx, REFINER.wx, REFINER.wy, 0, REFINER.w, REFINER.h, 24, '#4a148c', '#7b1fa2');
+    const rfLabel = toScreen(REFINER.wx + 2, REFINER.wy - 4, 26);
+    ctx.fillStyle = '#111';
+    ctx.fillText(`VEREDLER (S:${s.refiner.stoneInput} | St:${s.refiner.dustQueue.length})`, rfLabel.x + 1, rfLabel.y + 1);
+    ctx.fillStyle = '#ea80fc';
+    ctx.fillText(`VEREDLER (S:${s.refiner.stoneInput} | St:${s.refiner.dustQueue.length})`, rfLabel.x, rfLabel.y);
+
+    // Fertige veredelte Bloecke rechts neben dem Veredler
+    for (let i = 0; i < s.refiner.refinedStored.length; i++) {
+      const bType = s.refiner.refinedStored[i];
+      const bDef = BLOCK_TYPES[bType] || stoneDef;
+      const col = i % 3;
+      const row = Math.floor((i % 12) / 3);
+      const lvl = Math.floor(i / 12);
+      drawBox(ctx, REFINER.wx + REFINER.w + 4 + col * 13, REFINER.wy + 4 + row * 14, lvl * 9, 11, 11, 8, bDef.front, bDef.top);
+    }
+    if (s.refiner.progress > 0) {
+      const barPos = toScreen(REFINER.wx + 20, REFINER.wy + 14, 28);
+      ctx.fillStyle = '#111';
+      ctx.fillRect(barPos.x, barPos.y, 48, 7);
+      ctx.fillStyle = '#ea80fc';
+      ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.refiner.progress), 5);
+    }
+
     // Bau-Vorschau auf dem Raster (wenn Inventar-Item ausgewaehlt ist)
     const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
     if (preview) {
@@ -56,13 +131,12 @@ Game.WorldRenderer = {
       ctx.strokeRect(px, py, pw, ph);
     }
 
-    // 3. Alle 3x3 Steinmetz-Stationen (75x75)
+    // 6. Alle 3x3 Steinmetz-Stationen (75x75) -> erzeugen polierte Steine
     for (const st of s.masonStations) {
       const b = Game.World.getStationBounds(st);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#5d4037', '#8d6e63');
       drawBox(ctx, b.cx - 9, b.y1 + 14, 8, 18, b.size - 28, 18, '#37474f', '#90a4ae');
 
-      // Rohstein-Eingangslager (links auf dem Tisch)
       for (let i = 0; i < st.rawInput; i++) {
         const col = i % 2;
         const row = Math.floor((i % 8) / 2);
@@ -70,12 +144,11 @@ Game.WorldRenderer = {
         drawBox(ctx, b.x1 + 3 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, '#607d8b', '#b0bec5');
       }
 
-      // Fertige Bausteine Ausgangslager (rechts auf dem Tisch)
       for (let i = 0; i < st.cutStored; i++) {
         const col = i % 2;
         const row = Math.floor((i % 8) / 2);
         const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, tier.front, tier.top);
+        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, stoneDef.front, stoneDef.top);
       }
 
       if (st.progress > 0) {
@@ -87,16 +160,18 @@ Game.WorldRenderer = {
       }
     }
 
-    // 4. Ablage-Palette vor der Baugruppe (fuer angelieferte Bausteine)
+    // 7. Ablage-Palette vor der Baugruppe (fuer angelieferte Bloecke aller Typen)
     drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
-    for (let i = 0; i < s.tower.staged; i++) {
+    for (let i = 0; i < s.tower.staged.length; i++) {
+      const bType = s.tower.staged[i];
+      const bDef = BLOCK_TYPES[bType] || stoneDef;
       const col = i % 2;
       const row = Math.floor((i % 18) / 2);
       const lvl = Math.floor(i / 18);
-      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, tier.front, tier.top);
+      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, bDef.front, bDef.top);
     }
 
-    // 5. Quadratischer 8x8 Turm / Baugruppe (Rechts)
+    // 8. Quadratischer 8x8 Turm / Baugruppe (Rechts)
     const tx = TOWER.TX;
     const ty = TOWER.TY;
     const bs = TOWER.BS;
@@ -104,22 +179,24 @@ Game.WorldRenderer = {
     const prevFloors = Math.min(6, s.floor - 1);
     drawBox(ctx, tx - 8, ty - 8, 0, 8 * bs + 16, 8 * bs + 16, 6, '#3e2723', '#795548');
 
+    // Abgeschlossene untere Etagen
     for (let f = 0; f < prevFloors; f++) {
-      const fTierIdx = Math.min(TIERS.length - 1, Math.floor((s.floor - 1 - (prevFloors - f)) / FLOORS_PER_TIER));
-      const fTier = TIERS[fTierIdx];
-      drawBox(ctx, tx, ty, 6 + f * bh, 8 * bs, 8 * bs, bh, fTier.front, fTier.top);
+      drawBox(ctx, tx, ty, 6 + f * bh, 8 * bs, 8 * bs, bh, stoneDef.front, stoneDef.top);
     }
 
     const baseZ = 6 + prevFloors * bh;
     const targetSlot = Game.World.getTargetTowerSlot(s.player.wx, s.player.wy);
+    const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
 
     for (let gz = 0; gz < 8; gz++) {
       for (let gx = 0; gx < 8; gx++) {
         const idx = gz * 8 + gx;
         const bx = tx + gx * bs;
         const by = ty + gz * bs;
-        if (s.tower.grid[idx]) {
-          drawBox(ctx, bx, by, baseZ, bs, bs, bh, tier.front, tier.top);
+        const placedType = s.tower.grid[idx];
+        if (placedType) {
+          const bDef = BLOCK_TYPES[placedType] || stoneDef;
+          drawBox(ctx, bx, by, baseZ, bs, bs, bh, bDef.front, bDef.top);
         } else {
           const sp = toScreen(bx, by, baseZ);
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
@@ -127,7 +204,7 @@ Game.WorldRenderer = {
           ctx.strokeRect(sp.x + 1, sp.y + 1, bs - 2, bs - 2);
 
           if (targetSlot && targetSlot.idx === idx) {
-            ctx.fillStyle = s.player.carry > 0 && s.player.carryType === 'CUT'
+            ctx.fillStyle = hasBlock
               ? 'rgba(255, 213, 79, 0.42)'
               : 'rgba(255, 255, 255, 0.2)';
             ctx.fillRect(sp.x + 1, sp.y + 1, bs - 2, bs - 2);

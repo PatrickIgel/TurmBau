@@ -33,7 +33,7 @@ canvas {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -43,18 +43,19 @@ canvas {
   color: #fff;
   border: 3px solid #111;
   border-radius: 10px;
-  padding: 8px 14px;
+  padding: 7px 12px;
   font-weight: 700;
   box-shadow: 0 4px 0 #111;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 14px;
+  gap: 10px;
+  font-size: 13px;
+  flex-wrap: wrap;
 }
 
 .bar-wrap {
-  width: 100px;
-  height: 12px;
+  width: 90px;
+  height: 11px;
   background: #111;
   border-radius: 6px;
   overflow: hidden;
@@ -74,11 +75,11 @@ canvas {
   color: #fff;
   border: 3px solid #111;
   border-radius: 8px;
-  padding: 7px 10px;
+  padding: 6px 9px;
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 3px 0 #111;
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .btn-sm.active {
@@ -93,6 +94,11 @@ canvas {
 
 .btn-sm.build-shop-btn {
   background: #2e7d32;
+  color: #fff;
+}
+
+.btn-sm.resource-shop-btn {
+  background: #6a1b9a;
   color: #fff;
 }
 
@@ -127,9 +133,9 @@ canvas {
 }
 
 .modal-box {
-  width: 680px;
-  max-width: 94vw;
-  max-height: 82vh;
+  width: 720px;
+  max-width: 95vw;
+  max-height: 84vh;
   background: #263238;
   color: #fff;
   border: 4px solid #111;
@@ -211,7 +217,7 @@ canvas {
 .hire-card p {
   font-size: 13px;
   color: #eceff1;
-  max-width: 480px;
+  max-width: 500px;
   line-height: 1.4;
 }
 
@@ -232,7 +238,7 @@ canvas {
   cursor: not-allowed;
 }
 
-/* Bau-Shop Karten */
+/* Shop Karten (Bau-Shop & Rohstoff-Shop) */
 .shop-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -254,6 +260,10 @@ canvas {
   opacity: 0.65;
 }
 
+.shop-item-card.unlocked {
+  border-color: #66bb6a;
+}
+
 .shop-item-head {
   display: flex;
   justify-content: space-between;
@@ -265,6 +275,18 @@ canvas {
   font-size: 15px;
   font-weight: 900;
   color: #ffd54f;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 2px solid #111;
+  display: inline-block;
+  flex-shrink: 0;
 }
 
 .shop-item-owned {
@@ -277,10 +299,15 @@ canvas {
   color: #81d4fa;
 }
 
+.shop-item-owned.done {
+  color: #a5d6a7;
+}
+
 .shop-item-desc {
   font-size: 12px;
   color: #eceff1;
   line-height: 1.35;
+  margin-top: 4px;
 }
 
 .shop-buy-btn {

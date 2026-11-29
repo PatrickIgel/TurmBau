@@ -11,6 +11,11 @@ Game.Pathfinding = {
     return false;
   },
 
+  isUpperMachineCell(r, c) {
+    // Obere Reihen (r <= 5) sind fuer Minen, Zerkleinerer & Veredler reserviert
+    return r <= 5;
+  },
+
   getSpeedMult(wx, wy) {
     const { GX, GY, TILE, COLS, ROWS, TILES } = Game.Config;
     const c = Math.floor((wx - GX) / TILE);

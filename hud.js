@@ -7,6 +7,7 @@ Game.HUD = {
 
   openHelperModal() {
     this.closeBuildModal();
+    this.closeResourceModal();
     document.getElementById('helperModal').classList.remove('hidden');
     this.renderHelperModal();
   },
@@ -17,12 +18,24 @@ Game.HUD = {
 
   openBuildModal() {
     this.closeHelperModal();
+    this.closeResourceModal();
     document.getElementById('buildModal').classList.remove('hidden');
     this.renderBuildModal();
   },
 
   closeBuildModal() {
     document.getElementById('buildModal').classList.add('hidden');
+  },
+
+  openResourceModal() {
+    this.closeHelperModal();
+    this.closeBuildModal();
+    document.getElementById('resourceModal').classList.remove('hidden');
+    this.renderResourceModal();
+  },
+
+  closeResourceModal() {
+    document.getElementById('resourceModal').classList.add('hidden');
   },
 
   setHelperTab(tab) {
@@ -70,6 +83,59 @@ Game.HUD = {
       slot.innerHTML = inner;
       box.appendChild(slot);
     }
+  },
+
+  renderResourceModal() {
+    const s = Game.State.data;
+    const body = document.getElementById('resourceModalBody');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const intro = document.createElement('div');
+    intro.style.fontSize = '12px';
+    intro.style.color = '#cfd8dc';
+    intro.innerHTML = 'Schalte oben am Spielfeldrand neue Rohstoff-Minen frei. Ablauf: <strong>Mine (Erz-Block) → Zerkleinerer (Staub-Korb) → Veredler (+ polierter Stein) → Edler Block</strong>.';
+    body.appendChild(intro);
+
+    const grid = document.createElement('div');
+    grid.className = 'shop-grid';
+
+    for (const [key, def] of Object.entries(Game.Config.MINES)) {
+      const mState = s.mines[key];
+      const unlocked = mState && mState.unlocked;
+      const bDef = Game.Config.BLOCK_TYPES[def.blockType];
+
+      const card = document.createElement('div');
+      card.className = 'shop-item-card' + (unlocked ? ' unlocked' : '');
+
+      card.innerHTML = `
+        <div>
+          <div class="shop-item-head">
+            <span class="shop-item-title"><span class="swatch-dot" style="background:${def.top}"></span>${def.name}</span>
+            <span class="shop-item-owned ${unlocked ? 'done' : ''}">${unlocked ? 'FREIGESCHALTET' : 'GESPERRT'}</span>
+          </div>
+          <div class="shop-item-desc">Veredelt polierte Steine zu <strong>${bDef.name}</strong> (<strong>${bDef.val} EUR</strong> Grundwert pro Platzierung).</div>
+        </div>
+      `;
+
+      const btn = document.createElement('button');
+      btn.className = 'shop-buy-btn';
+      if (unlocked) {
+        btn.disabled = true;
+        btn.textContent = 'BEREITS FREIGESCHALTET';
+      } else {
+        btn.dataset.mineKey = key;
+        btn.dataset.mineCost = def.unlockCost;
+        btn.disabled = s.money < def.unlockCost;
+        btn.textContent = `FREISCHALTEN (${def.unlockCost.toLocaleString('de-DE')} EUR)`;
+        btn.onclick = () => Game.Economy.unlockMine(key);
+      }
+
+      card.appendChild(btn);
+      grid.appendChild(card);
+    }
+
+    body.appendChild(grid);
   },
 
   renderBuildModal() {
@@ -161,9 +227,9 @@ Game.HUD = {
     const roleLabels = Game.Config.HELPER_ROLES;
 
     for (const w of s.workers) {
-      if (!w.stats.build) {
-        w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
-      }
+      if (!w.stats.build) w.stats.build = { lvl: 1, cost: 10, mult: 1.6 };
+      if (!w.stats.refine) w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
+
       const isSelected = this.selectedHelperId === w.id;
       const item = document.createElement('div');
       item.className = 'helper-item' + (isSelected ? ' selected' : '');
@@ -208,11 +274,12 @@ Game.HUD = {
         const statGrid = document.createElement('div');
         statGrid.className = 'stat-grid';
         const statDefs = [
-          { key: 'speed', label: 'Lauf-Tempo' },
-          { key: 'carry', label: 'Tragekapazität' },
-          { key: 'mine',  label: 'Abbau Tempo/Kap.' },
-          { key: 'mason', label: 'Steinmetz Tempo/Kap.' },
-          { key: 'build', label: 'Bauarbeiter-Tempo' }
+          { key: 'speed',  label: 'Lauf-Tempo' },
+          { key: 'carry',  label: 'Tragekapazität' },
+          { key: 'mine',   label: 'Abbau Tempo/Kap.' },
+          { key: 'mason',  label: 'Steinmetz Tempo/Kap.' },
+          { key: 'build',  label: 'Bauarbeiter-Tempo' },
+          { key: 'refine', label: 'Zerkleinerer/Veredler' }
         ];
 
         for (const sd of statDefs) {
@@ -264,19 +331,19 @@ Game.HUD = {
     this.timer = 0;
 
     const s = Game.State.data;
-    const tier = Game.Economy.getTier();
 
     const totalMasonRaw = s.masonStations.reduce((sum, st) => sum + st.rawInput, 0);
     const totalMasonCut = s.masonStations.reduce((sum, st) => sum + st.cutStored, 0);
     const totalMasonMax = s.masonStations.reduce((sum, st) => sum + st.max, 0);
 
-    document.getElementById('moneyTxt').textContent = s.money + ' EUR';
-    document.getElementById('floorTxt').textContent = `${s.floor} (${tier.name})`;
+    document.getElementById('moneyTxt').textContent = s.money.toLocaleString('de-DE') + ' EUR';
+    document.getElementById('floorTxt').textContent = `${s.floor}`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
     document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;
     document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
     document.getElementById('masonRawTxt').textContent = `${totalMasonRaw}/${totalMasonMax}`;
     document.getElementById('cutTxt').textContent = `${totalMasonCut}/${totalMasonMax}`;
+    document.getElementById('refinerTxt').textContent = `${s.refiner.refinedStored.length}/${s.refiner.max}`;
     document.getElementById('helperCountTxt').textContent = s.workers.length;
     document.getElementById('tabHelperCount').textContent = s.workers.length;
 
@@ -287,9 +354,8 @@ Game.HUD = {
 
     const placeBtn = document.getElementById('placeBtn');
     if (placeBtn) {
-      const canPlaceBlock = s.player.carry > 0
-        && s.player.carryType === 'CUT'
-        && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
+      const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
+      const canPlaceBlock = hasBlock && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
       const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
       const canPlaceBuild = Boolean(preview && preview.valid);
 
@@ -312,6 +378,14 @@ Game.HUD = {
     if (buildModal && !buildModal.classList.contains('hidden')) {
       buildModal.querySelectorAll('.shop-buy-btn[data-build-item-cost]').forEach(btn => {
         const cost = Number(btn.dataset.buildItemCost) || 0;
+        btn.disabled = s.money < cost;
+      });
+    }
+
+    const resourceModal = document.getElementById('resourceModal');
+    if (resourceModal && !resourceModal.classList.contains('hidden')) {
+      resourceModal.querySelectorAll('.shop-buy-btn[data-mine-cost]').forEach(btn => {
+        const cost = Number(btn.dataset.mineCost) || 0;
         btn.disabled = s.money < cost;
       });
     }
