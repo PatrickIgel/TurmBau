@@ -14,9 +14,9 @@ Game.Storage = {
         sound: s.sound,
         quarry: s.quarry,
         mines: s.mines,
-        crusher: s.crusher,
-        refiner: s.refiner,
         masonStations: s.masonStations,
+        crusherStations: s.crusherStations,
+        refinerStations: s.refinerStations,
         nextStationId: s.nextStationId,
         crates: s.crates,
         nextCrateId: s.nextCrateId,
@@ -47,7 +47,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 7) return false;
+      if (!saved || saved.version !== 8) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -68,11 +68,14 @@ Game.Storage = {
           if (saved.mines[k]) Object.assign(s.mines[k], saved.mines[k]);
         }
       }
-      if (saved.crusher) Object.assign(s.crusher, saved.crusher);
-      if (saved.refiner) Object.assign(s.refiner, saved.refiner);
-
       if (Array.isArray(saved.masonStations) && saved.masonStations.length > 0) {
         s.masonStations = saved.masonStations;
+      }
+      if (Array.isArray(saved.crusherStations) && saved.crusherStations.length > 0) {
+        s.crusherStations = saved.crusherStations;
+      }
+      if (Array.isArray(saved.refinerStations) && saved.refinerStations.length > 0) {
+        s.refinerStations = saved.refinerStations;
       }
       if (Array.isArray(saved.crates)) {
         s.crates = saved.crates;
@@ -105,8 +108,13 @@ Game.Storage = {
           .filter(w => validRoles.includes(w.role))
           .map(w => {
             if (!Array.isArray(w.carryItems)) w.carryItems = [];
-            if (w.stats && !w.stats.refine) {
-              w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
+            if (w.stats) {
+              if (!w.stats.speed)  w.stats.speed  = { lvl: 1, cost: 8,  mult: 1.55 };
+              if (!w.stats.carry)  w.stats.carry  = { lvl: 1, cost: 12, mult: 1.75 };
+              if (!w.stats.mine)   w.stats.mine   = { lvl: 1, cost: 10, mult: 1.6 };
+              if (!w.stats.mason)  w.stats.mason  = { lvl: 1, cost: 10, mult: 1.6 };
+              if (!w.stats.refine) w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
+              if (!w.stats.build)  w.stats.build  = { lvl: 1, cost: 10, mult: 1.6 };
             }
             return w;
           });

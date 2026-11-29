@@ -98,17 +98,25 @@ Game.Economy = {
     const id = s.nextHelperId++;
     const helper = {
       id,
-      name: 'Stations-Helfer #' + id,
+      name: 'Helfer #' + id,
       role: 'MINER',
       wx: 76 + Math.random() * 14,
       wy: 40 + Math.random() * 470,
+      dir: 1,
       prog: 0,
+      carryItems: [],
+      task: 'IDLE',
+      targetIdx: -1,
       targetStationId: null,
       targetMineKey: null,
+      rolling: false,
       stats: {
+        speed:  { lvl: 1, cost: 8,  mult: 1.55 },
+        carry:  { lvl: 1, cost: 12, mult: 1.75 },
         mine:   { lvl: 1, cost: 10, mult: 1.6 },
         mason:  { lvl: 1, cost: 10, mult: 1.6 },
-        refine: { lvl: 1, cost: 12, mult: 1.65 }
+        refine: { lvl: 1, cost: 12, mult: 1.65 },
+        build:  { lvl: 1, cost: 10, mult: 1.6 }
       }
     };
 
@@ -125,10 +133,24 @@ Game.Economy = {
     const w = s.workers.find(item => item.id === helperId);
     if (!w || w.role === newRole || !Game.Config.HELPER_ROLES[newRole]) return false;
 
+    // Falls der Bauer noch Bausteine traegt, zurueck in die Baugruppen-Ablage legen
+    if (Array.isArray(w.carryItems) && w.carryItems.length > 0) {
+      for (const it of w.carryItems) {
+        if (it.kind === 'PLACEABLE_BLOCK') {
+          s.tower.staged.push(it.blockType || 'STONE');
+        }
+      }
+      w.carryItems = [];
+    }
+
     w.role = newRole;
     w.prog = 0;
+    w.task = 'IDLE';
+    w.targetIdx = -1;
     w.targetStationId = null;
     w.targetMineKey = null;
+    w.rolling = false;
+    w.dir = 1;
 
     if (newRole === 'MINER') {
       w.wx = 76 + Math.random() * 14;
@@ -139,14 +161,21 @@ Game.Economy = {
       w.wx = b.cx + (Math.random() - 0.5) * 14;
       w.wy = b.cy + (Math.random() - 0.5) * 36;
     } else if (newRole === 'ORE_MINER') {
-      w.wx = 250;
-      w.wy = 60;
+      w.wx = 240;
+      w.wy = 54;
     } else if (newRole === 'CRUSHER_WORKER') {
-      w.wx = Game.Config.CRUSHER.wx + 37;
-      w.wy = Game.Config.CRUSHER.wy + 64;
+      const st = s.crusherStations[0];
+      const b = Game.World.getStationBounds(st);
+      w.wx = b.cx;
+      w.wy = b.cy;
     } else if (newRole === 'REFINER_WORKER') {
-      w.wx = Game.Config.REFINER.wx + 45;
-      w.wy = Game.Config.REFINER.wy + 72;
+      const st = s.refinerStations[0];
+      const b = Game.World.getStationBounds(st);
+      w.wx = b.cx;
+      w.wy = b.cy;
+    } else if (newRole === 'BUILDER') {
+      w.wx = 780;
+      w.wy = 280;
     }
 
     Game.Audio.beep(480, 0.06);

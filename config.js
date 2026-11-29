@@ -12,20 +12,21 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v7',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v8',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
-  // Nur stationaere Helfer an den Arbeitsstationen
+  // Stationaere Helfer + Bauer (Bauarbeiter) an der Baugruppe
   HELPER_ROLES: {
     MINER: 'Steinbruch-Arbeiter',
     MASON: 'Steinmetz-Arbeiter',
     ORE_MINER: 'Erz-Minenarbeiter',
     CRUSHER_WORKER: 'Zerkleinerer-Arbeiter',
-    REFINER_WORKER: 'Veredler-Arbeiter'
+    REFINER_WORKER: 'Veredler-Arbeiter',
+    BUILDER: 'Bauer (Bauarbeiter)'
   },
   CRATE_DEFAULT_CAPACITY: 4,
-  CONVEYOR_SPEED: 1.35, // Kaestchen pro Sekunde
+  CONVEYOR_SPEED: 1.35,
   BLOCK_TYPES: {
     STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1 },
     LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4 },
@@ -34,14 +35,15 @@ Game.Config = {
     GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120 },
     DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450 }
   },
+  // 5 freischaltbare Minen ganz oben am Spielfeldrand (Reihen 0-1)
   MINES: {
     LIME: {
       id: 'LIME',
       name: 'Kalk-Mine',
       shortName: 'Kalk',
       unlockCost: 100,
-      wx: 215,
-      wy: 14,
+      wx: 205,
+      wy: 6,
       front: '#b0bec5',
       top: '#eceff1',
       dust: '#ffffff',
@@ -52,8 +54,8 @@ Game.Config = {
       name: 'Bronze-Mine',
       shortName: 'Bronze',
       unlockCost: 1000,
-      wx: 325,
-      wy: 14,
+      wx: 315,
+      wy: 6,
       front: '#8d5524',
       top: '#d49a6a',
       dust: '#e0a96d',
@@ -64,8 +66,8 @@ Game.Config = {
       name: 'Silber-Mine',
       shortName: 'Silber',
       unlockCost: 5000,
-      wx: 435,
-      wy: 14,
+      wx: 425,
+      wy: 6,
       front: '#78909c',
       top: '#cfd8dc',
       dust: '#e1f5fe',
@@ -76,8 +78,8 @@ Game.Config = {
       name: 'Gold-Mine',
       shortName: 'Gold',
       unlockCost: 10000,
-      wx: 545,
-      wy: 14,
+      wx: 535,
+      wy: 6,
       front: '#ff8f00',
       top: '#ffd54f',
       dust: '#ffe082',
@@ -88,25 +90,13 @@ Game.Config = {
       name: 'Diamant-Mine',
       shortName: 'Diamant',
       unlockCost: 100000,
-      wx: 655,
-      wy: 14,
+      wx: 645,
+      wy: 6,
       front: '#00838f',
       top: '#4dd0e1',
       dust: '#84ffff',
       blockType: 'DIAMOND'
     }
-  },
-  CRUSHER: {
-    wx: 295,
-    wy: 92,
-    w: 75,
-    h: 56
-  },
-  REFINER: {
-    wx: 515,
-    wy: 92,
-    w: 90,
-    h: 64
   },
   BUILD_ITEMS: {
     PATH: {
@@ -122,7 +112,7 @@ Game.Config = {
       id: 'CRATE',
       name: 'Lagerkiste (1×1)',
       shortName: 'KISTE',
-      desc: '1×1 Lagerkiste (4 Plätze). Speichert abgebaute, geschliffene oder veredelte Materialien als Start- und Zielpunkt für Förderbänder.',
+      desc: '1×1 Lagerkiste (4 Plätze). Speichert abgebaute, geschliffene oder veredelte Materialien für Förderbänder.',
       baseCost: 10,
       mult: 1.15,
       comingSoon: false
@@ -131,7 +121,7 @@ Game.Config = {
       id: 'CONVEYOR',
       name: 'Förderband (1×1)',
       shortName: 'BAND',
-      desc: 'Transportiert Materialien vollautomatisch von Lagerkisten zu anderen Lagerkisten oder Stationen. Mit Taste R vor dem Bauen drehen.',
+      desc: 'Transportiert Materialien vollautomatisch zwischen Kisten, Stationen und Baugruppe (Taste R zum Drehen).',
       baseCost: 8,
       mult: 1.1,
       comingSoon: false
@@ -145,14 +135,23 @@ Game.Config = {
       mult: 1.8,
       comingSoon: false
     },
-    CRANE: {
-      id: 'CRANE',
-      name: 'Baukran',
-      shortName: 'KRAN',
-      desc: 'Hebt mehrere Bausteine gleichzeitig in die Etage.',
-      baseCost: 0,
-      mult: 1,
-      comingSoon: true
+    CRUSHER: {
+      id: 'CRUSHER',
+      name: 'Zerkleinerungsstation (3×3)',
+      shortName: 'ZERK 3×3',
+      desc: 'Zermahlt abgebaute Erz-Blöcke zu Staub-Körben (3×3 Rasterfelder).',
+      baseCost: 60,
+      mult: 1.85,
+      comingSoon: false
+    },
+    REFINER: {
+      id: 'REFINER',
+      name: 'Veredlungsstation (3×3)',
+      shortName: 'VERED 3×3',
+      desc: 'Veredelt polierte Steine mit Staub-Körben zu wertvollen Blöcken (3×3 Rasterfelder).',
+      baseCost: 90,
+      mult: 1.9,
+      comingSoon: false
     }
   },
   HOTBAR_SLOTS: 6,

@@ -11,15 +11,17 @@ Game.Input = {
       Game.Entities.oreMineClick(mine.key);
       return;
     }
-    if (Game.World.isAtCrusher(p.wx, p.wy, 14)) {
-      Game.Entities.crushClick();
+    const crSt = Game.World.getCrusherAt(p.wx, p.wy, 16);
+    if (crSt) {
+      Game.Entities.crushClick(crSt);
       return;
     }
-    if (Game.World.isAtRefiner(p.wx, p.wy, 14)) {
-      Game.Entities.refineClick();
+    const rfSt = Game.World.getRefinerAt(p.wx, p.wy, 16);
+    if (rfSt) {
+      Game.Entities.refineClick(rfSt);
       return;
     }
-    const st = Game.World.getStationAt(p.wx, p.wy, 16);
+    const st = Game.World.getMasonAt(p.wx, p.wy, 16);
     if (st) {
       Game.Entities.cutClick(st);
     } else {

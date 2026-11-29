@@ -41,7 +41,7 @@ Game.WorldRenderer = {
   },
 
   draw(ctx) {
-    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, CRUSHER, REFINER, TOWER } = Game.Config;
+    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
     const s = Game.State.data;
     const stoneDef = BLOCK_TYPES.STONE;
@@ -58,10 +58,10 @@ Game.WorldRenderer = {
       drawBox(ctx, 84 + col * 24, 54 + row * 38, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
     }
 
-    // 2. Quadratisches Boden-Raster & Wege (ab Reihe 2 damit Kisten & Foerderbaender auch oben an Minen/Maschinen angeschlossen werden koennen)
+    // 2. Quadratisches Boden-Raster & Wege (ab Reihe 2)
     for (let r = 2; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
-        if (Game.Pathfinding.isMasonCell(r, c)) continue;
+        if (Game.Pathfinding.isStationCell(r, c)) continue;
         const wx = GX + c * TILE;
         const wy = GY + r * TILE;
         const cell = s.grid[r][c];
@@ -105,7 +105,6 @@ Game.WorldRenderer = {
       const wy = GY + cr.r * TILE;
       drawBox(ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 9, '#6d4c41', '#a1887f');
 
-      // Bis zu 4 gelagerte Materialien sichtbar in der Kiste darstellen (2x2 Raster)
       for (let i = 0; i < cr.items.length; i++) {
         const item = cr.items[i];
         const cols = this.getItemColors(item);
@@ -123,9 +122,9 @@ Game.WorldRenderer = {
       const frontCol = unlocked ? def.front : '#37474f';
       const topCol = unlocked ? def.top : '#546e7a';
 
-      drawBox(ctx, def.wx, def.wy, 0, 75, 36, 26, frontCol, topCol);
+      drawBox(ctx, def.wx, def.wy, 0, 75, 32, 24, frontCol, topCol);
 
-      const labelPos = toScreen(def.wx + 4, def.wy - 4, 28);
+      const labelPos = toScreen(def.wx + 4, def.wy - 4, 26);
       ctx.fillStyle = '#111';
       ctx.fillText(unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`, labelPos.x + 1, labelPos.y + 1);
       ctx.fillStyle = unlocked ? '#ffd54f' : '#cfd8dc';
@@ -135,56 +134,9 @@ Game.WorldRenderer = {
         for (let i = 0; i < mState.stored; i++) {
           const col = i % 5;
           const lvl = Math.floor(i / 5);
-          drawBox(ctx, def.wx + 5 + col * 13, def.wy + 38, lvl * 9, 11, 11, 8, def.front, def.top);
+          drawBox(ctx, def.wx + 5 + col * 13, def.wy + 33, lvl * 8, 11, 11, 7, def.front, def.top);
         }
       }
-    }
-
-    // 6. Zerkleinerer (Erz-Bloecke -> Staub-Koerbe)
-    drawBox(ctx, CRUSHER.wx, CRUSHER.wy, 0, CRUSHER.w, CRUSHER.h, 22, '#263238', '#455a64');
-    const crLabel = toScreen(CRUSHER.wx + 2, CRUSHER.wy - 4, 24);
-    ctx.fillStyle = '#111';
-    ctx.fillText(`ZERKLEINERER (${s.crusher.oreQueue.length})`, crLabel.x + 1, crLabel.y + 1);
-    ctx.fillStyle = '#80deea';
-    ctx.fillText(`ZERKLEINERER (${s.crusher.oreQueue.length})`, crLabel.x, crLabel.y);
-
-    for (let i = 0; i < s.crusher.dustStored.length; i++) {
-      const mat = s.crusher.dustStored[i];
-      const mDef = MINES[mat];
-      const col = i % 3;
-      const row = Math.floor(i / 3);
-      drawBox(ctx, CRUSHER.wx + CRUSHER.w + 4 + col * 12, CRUSHER.wy + 4 + row * 12, 0, 10, 10, 9, '#6d4c41', mDef ? mDef.dust : '#fff');
-    }
-    if (s.crusher.progress > 0) {
-      const barPos = toScreen(CRUSHER.wx + 12, CRUSHER.wy + 12, 26);
-      ctx.fillStyle = '#111';
-      ctx.fillRect(barPos.x, barPos.y, 48, 7);
-      ctx.fillStyle = '#80deea';
-      ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.crusher.progress), 5);
-    }
-
-    // 7. Veredler (Polierte Steine + Staub-Koerbe -> Edle Bloecke)
-    drawBox(ctx, REFINER.wx, REFINER.wy, 0, REFINER.w, REFINER.h, 24, '#4a148c', '#7b1fa2');
-    const rfLabel = toScreen(REFINER.wx + 2, REFINER.wy - 4, 26);
-    ctx.fillStyle = '#111';
-    ctx.fillText(`VEREDLER (S:${s.refiner.stoneInput} | St:${s.refiner.dustQueue.length})`, rfLabel.x + 1, rfLabel.y + 1);
-    ctx.fillStyle = '#ea80fc';
-    ctx.fillText(`VEREDLER (S:${s.refiner.stoneInput} | St:${s.refiner.dustQueue.length})`, rfLabel.x, rfLabel.y);
-
-    for (let i = 0; i < s.refiner.refinedStored.length; i++) {
-      const bType = s.refiner.refinedStored[i];
-      const bDef = BLOCK_TYPES[bType] || stoneDef;
-      const col = i % 3;
-      const row = Math.floor((i % 12) / 3);
-      const lvl = Math.floor(i / 12);
-      drawBox(ctx, REFINER.wx + REFINER.w + 4 + col * 13, REFINER.wy + 4 + row * 14, lvl * 9, 11, 11, 8, bDef.front, bDef.top);
-    }
-    if (s.refiner.progress > 0) {
-      const barPos = toScreen(REFINER.wx + 20, REFINER.wy + 14, 28);
-      ctx.fillStyle = '#111';
-      ctx.fillRect(barPos.x, barPos.y, 48, 7);
-      ctx.fillStyle = '#ea80fc';
-      ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.refiner.progress), 5);
     }
 
     // Bau-Vorschau auf dem Raster
@@ -202,6 +154,89 @@ Game.WorldRenderer = {
 
       if (preview.key === 'CONVEYOR') {
         this.drawDirectionArrow(ctx, px + pw / 2, py + ph / 2, preview.dir, preview.valid ? '#00e5ff' : '#e53935');
+      }
+    }
+
+    // 6. Alle 3x3 Zerkleinerungsstationen
+    ctx.font = 'bold 10px sans-serif';
+    for (const cr of s.crusherStations) {
+      const b = Game.World.getStationBounds(cr);
+      drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#263238', '#455a64');
+      drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 18, '#1c2529', '#78909c');
+
+      const crLabel = toScreen(b.x1 + 2, b.y1 - 3, 24);
+      ctx.fillStyle = '#111';
+      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x + 1, crLabel.y + 1);
+      ctx.fillStyle = '#80deea';
+      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x, crLabel.y);
+
+      // Links: Erz-Warteschlange
+      for (let i = 0; i < cr.oreQueue.length; i++) {
+        const mDef = MINES[cr.oreQueue[i]];
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, mDef ? mDef.front : '#607d8b', mDef ? mDef.top : '#b0bec5');
+      }
+
+      // Rechts: Fertige Staub-Koerbe
+      for (let i = 0; i < cr.dustStored.length; i++) {
+        const mDef = MINES[cr.dustStored[i]];
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
+      }
+
+      if (cr.progress > 0) {
+        const barPos = toScreen(b.cx - 24, b.y1, 34);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(barPos.x, barPos.y, 48, 7);
+        ctx.fillStyle = '#80deea';
+        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, cr.progress), 5);
+      }
+    }
+
+    // 7. Alle 3x3 Veredlungsstationen
+    for (const rf of s.refinerStations) {
+      const b = Game.World.getStationBounds(rf);
+      drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#4a148c', '#7b1fa2');
+      drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 20, '#311b92', '#ba68c8');
+
+      const rfLabel = toScreen(b.x1 + 2, b.y1 - 3, 26);
+      ctx.fillStyle = '#111';
+      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x + 1, rfLabel.y + 1);
+      ctx.fillStyle = '#ea80fc';
+      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x, rfLabel.y);
+
+      // Links oben: Polierte Steine; Links unten: Staub-Koerbe
+      for (let i = 0; i < Math.min(4, rf.stoneInput); i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 13, 8, 9, 9, 7, stoneDef.front, stoneDef.top);
+      }
+      for (let i = 0; i < Math.min(4, rf.dustQueue.length); i++) {
+        const mDef = MINES[rf.dustQueue[i]];
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 36 + row * 13, 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
+      }
+
+      // Rechts: Fertige edle Bloecke
+      for (let i = 0; i < rf.refinedStored.length; i++) {
+        const bDef = BLOCK_TYPES[rf.refinedStored[i]] || stoneDef;
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, bDef.front, bDef.top);
+      }
+
+      if (rf.progress > 0) {
+        const barPos = toScreen(b.cx - 24, b.y1, 36);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(barPos.x, barPos.y, 48, 7);
+        ctx.fillStyle = '#ea80fc';
+        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, rf.progress), 5);
       }
     }
 
@@ -234,7 +269,7 @@ Game.WorldRenderer = {
       }
     }
 
-    // 9. Ablage-Palette vor der Baugruppe (fuer per Foerderband oder Spieler angelieferte Bloecke)
+    // 9. Ablage-Palette vor der Baugruppe
     drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
     for (let i = 0; i < s.tower.staged.length; i++) {
       const bType = s.tower.staged[i];

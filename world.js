@@ -32,15 +32,38 @@ Game.World = {
     };
   },
 
-  getStationAt(wx, wy, pad = 10) {
-    const stations = Game.State.data.masonStations;
-    for (const st of stations) {
+  getMasonAt(wx, wy, pad = 10) {
+    for (const st of Game.State.data.masonStations) {
       const b = this.getStationBounds(st);
       if (wx >= b.x1 - pad && wx <= b.x2 + pad && wy >= b.y1 - pad && wy <= b.y2 + pad) {
         return st;
       }
     }
     return null;
+  },
+
+  getCrusherAt(wx, wy, pad = 10) {
+    for (const st of Game.State.data.crusherStations) {
+      const b = this.getStationBounds(st);
+      if (wx >= b.x1 - pad && wx <= b.x2 + pad && wy >= b.y1 - pad && wy <= b.y2 + pad) {
+        return st;
+      }
+    }
+    return null;
+  },
+
+  getRefinerAt(wx, wy, pad = 10) {
+    for (const st of Game.State.data.refinerStations) {
+      const b = this.getStationBounds(st);
+      if (wx >= b.x1 - pad && wx <= b.x2 + pad && wy >= b.y1 - pad && wy <= b.y2 + pad) {
+        return st;
+      }
+    }
+    return null;
+  },
+
+  getStationAt(wx, wy, pad = 10) {
+    return this.getMasonAt(wx, wy, pad);
   },
 
   getCrateAtCell(r, c) {
@@ -53,21 +76,11 @@ Game.World = {
 
   getMineAt(wx, wy, pad = 14) {
     for (const [key, def] of Object.entries(Game.Config.MINES)) {
-      if (wx >= def.wx - pad && wx <= def.wx + 75 + pad && wy >= def.wy - pad && wy <= def.wy + 38 + pad) {
+      if (wx >= def.wx - pad && wx <= def.wx + 75 + pad && wy >= def.wy - pad && wy <= def.wy + 34 + pad) {
         return { key, def, state: Game.State.data.mines[key] };
       }
     }
     return null;
-  },
-
-  isAtCrusher(wx, wy, pad = 14) {
-    const c = Game.Config.CRUSHER;
-    return wx >= c.wx - pad && wx <= c.wx + c.w + pad && wy >= c.wy - pad && wy <= c.wy + c.h + pad;
-  },
-
-  isAtRefiner(wx, wy, pad = 14) {
-    const r = Game.Config.REFINER;
-    return wx >= r.wx - pad && wx <= r.wx + r.w + pad && wy >= r.wy - pad && wy <= r.wy + r.h + pad;
   },
 
   getSelectedInventoryKey() {
@@ -79,7 +92,7 @@ Game.World = {
   },
 
   isCellOccupiedByStructure(r, c) {
-    if (Game.Pathfinding.isMasonCell(r, c)) return true;
+    if (Game.Pathfinding.isStationCell(r, c)) return true;
     if (this.getCrateAtCell(r, c)) return true;
     if (this.getConveyorAtCell(r, c)) return true;
     return false;
@@ -96,33 +109,33 @@ Game.World = {
 
     if (key === 'PATH') {
       const valid = !this.isCellOccupiedByStructure(r, c)
-        && !Game.Pathfinding.isUpperMachineCell(r, c)
+        && !Game.Pathfinding.isMineZoneCell(r, c)
         && Game.State.data.grid[r][c] !== Game.Config.TILES.PATH;
       return { key: 'PATH', c, r, w: 1, h: 1, valid };
     }
 
     if (key === 'CRATE') {
-      const valid = !this.isCellOccupiedByStructure(r, c);
+      const valid = !this.isCellOccupiedByStructure(r, c) && !Game.Pathfinding.isMineZoneCell(r, c);
       return { key: 'CRATE', c, r, w: 1, h: 1, valid };
     }
 
     if (key === 'CONVEYOR') {
-      const valid = !this.isCellOccupiedByStructure(r, c);
+      const valid = !this.isCellOccupiedByStructure(r, c) && !Game.Pathfinding.isMineZoneCell(r, c);
       return { key: 'CONVEYOR', c, r, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
     }
 
-    if (key === 'MASON') {
+    if (key === 'MASON' || key === 'CRUSHER' || key === 'REFINER') {
       const sc = Math.max(0, Math.min(COLS - 3, c - 1));
-      const sr = Math.max(6, Math.min(ROWS - 3, r - 1));
+      const sr = Math.max(2, Math.min(ROWS - 3, r - 1));
       let valid = true;
       for (let rr = sr; rr < sr + 3; rr++) {
         for (let cc = sc; cc < sc + 3; cc++) {
-          if (this.isCellOccupiedByStructure(rr, cc) || Game.Pathfinding.isUpperMachineCell(rr, cc)) {
+          if (this.isCellOccupiedByStructure(rr, cc) || Game.Pathfinding.isMineZoneCell(rr, cc)) {
             valid = false;
           }
         }
       }
-      return { key: 'MASON', c: sc, r: sr, w: 3, h: 3, valid };
+      return { key, c: sc, r: sr, w: 3, h: 3, valid };
     }
 
     return null;
@@ -175,22 +188,45 @@ Game.World = {
       return true;
     }
 
-    if (key === 'MASON') {
+    if (key === 'MASON' || key === 'CRUSHER' || key === 'REFINER') {
       for (let rr = preview.r; rr < preview.r + 3; rr++) {
         for (let cc = preview.c; cc < preview.c + 3; cc++) {
           s.grid[rr][cc] = Game.Config.TILES.GRASS;
         }
       }
-      s.masonStations.push({
-        id: s.nextStationId++,
-        c: preview.c,
-        r: preview.r,
-        rawInput: 0,
-        cutStored: 0,
-        max: 25,
-        progress: 0
-      });
-      s.inventory.MASON--;
+      if (key === 'MASON') {
+        s.masonStations.push({
+          id: s.nextStationId++,
+          c: preview.c,
+          r: preview.r,
+          rawInput: 0,
+          cutStored: 0,
+          max: 25,
+          progress: 0
+        });
+      } else if (key === 'CRUSHER') {
+        s.crusherStations.push({
+          id: s.nextStationId++,
+          c: preview.c,
+          r: preview.r,
+          oreQueue: [],
+          dustStored: [],
+          max: 20,
+          progress: 0
+        });
+      } else if (key === 'REFINER') {
+        s.refinerStations.push({
+          id: s.nextStationId++,
+          c: preview.c,
+          r: preview.r,
+          stoneInput: 0,
+          dustQueue: [],
+          refinedStored: [],
+          max: 25,
+          progress: 0
+        });
+      }
+      s.inventory[key]--;
       Game.Audio.beep(420, 0.08);
       Game.HUD.renderHotbar();
       Game.Storage.save();
@@ -240,21 +276,17 @@ Game.World = {
     const inTower = this.isInsideTowerArea(wx, wy);
     if (!inMain && !inTower) return true;
 
-    for (const st of Game.State.data.masonStations) {
+    const s = Game.State.data;
+    const allStations = [
+      ...s.masonStations,
+      ...s.crusherStations,
+      ...s.refinerStations
+    ];
+    for (const st of allStations) {
       const b = this.getStationBounds(st);
       if (wx > b.cx - 14 && wx < b.cx + 14 && wy > b.cy - 26 && wy < b.cy + 26) {
         return true;
       }
-    }
-
-    const cr = Game.Config.CRUSHER;
-    if (wx > cr.wx + 12 && wx < cr.wx + cr.w - 12 && wy > cr.wy + 10 && wy < cr.wy + cr.h - 10) {
-      return true;
-    }
-
-    const rf = Game.Config.REFINER;
-    if (wx > rf.wx + 16 && wx < rf.wx + rf.w - 16 && wy > rf.wy + 10 && wy < rf.wy + rf.h - 10) {
-      return true;
     }
 
     return false;
@@ -291,15 +323,17 @@ Game.World = {
         }
         return;
       }
-      if (this.isAtCrusher(wx, wy, 6)) {
-        Game.Entities.crushClick();
+      const crSt = this.getCrusherAt(wx, wy, 4);
+      if (crSt) {
+        Game.Entities.crushClick(crSt);
         return;
       }
-      if (this.isAtRefiner(wx, wy, 6)) {
-        Game.Entities.refineClick();
+      const rfSt = this.getRefinerAt(wx, wy, 4);
+      if (rfSt) {
+        Game.Entities.refineClick(rfSt);
         return;
       }
-      const st = this.getStationAt(wx, wy, 4);
+      const st = this.getMasonAt(wx, wy, 4);
       if (st) {
         Game.Entities.cutClick(st);
         return;
@@ -313,7 +347,6 @@ Game.World = {
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
 
     if (s.tool === 'ERASE') {
-      // 1x1 Foerderband abreissen
       const cvIdx = s.conveyors.findIndex(cv => cv.r === r && cv.c === c);
       if (cvIdx !== -1) {
         s.conveyors.splice(cvIdx, 1);
@@ -323,7 +356,6 @@ Game.World = {
         return;
       }
 
-      // 1x1 Lagerkiste abreissen
       const crIdx = s.crates.findIndex(cr => cr.r === r && cr.c === c);
       if (crIdx !== -1) {
         s.crates.splice(crIdx, 1);
@@ -346,7 +378,34 @@ Game.World = {
           }
         }
       }
-      if (!Game.Pathfinding.isMasonCell(r, c) && s.grid[r][c] === TILES.PATH) {
+
+      if (isClick && s.crusherStations.length > 1) {
+        for (let i = 1; i < s.crusherStations.length; i++) {
+          const st = s.crusherStations[i];
+          if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+            s.crusherStations.splice(i, 1);
+            s.inventory.CRUSHER = (s.inventory.CRUSHER || 0) + 1;
+            Game.Audio.beep(180, 0.06);
+            Game.HUD.renderHotbar();
+            return;
+          }
+        }
+      }
+
+      if (isClick && s.refinerStations.length > 1) {
+        for (let i = 1; i < s.refinerStations.length; i++) {
+          const st = s.refinerStations[i];
+          if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+            s.refinerStations.splice(i, 1);
+            s.inventory.REFINER = (s.inventory.REFINER || 0) + 1;
+            Game.Audio.beep(180, 0.06);
+            Game.HUD.renderHotbar();
+            return;
+          }
+        }
+      }
+
+      if (!Game.Pathfinding.isStationCell(r, c) && s.grid[r][c] === TILES.PATH) {
         s.grid[r][c] = TILES.GRASS;
         s.inventory.PATH = (s.inventory.PATH || 0) + 1;
         Game.Audio.beep(180, 0.05);

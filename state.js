@@ -32,7 +32,7 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 7,
+      version: 8,
       money: 25,
       floor: 1,
       placedInFloor: 0,
@@ -40,30 +40,21 @@ Game.State = {
       tool: 'MOVE',
       quarry: { rawStored: 3, max: 25, progress: 0 },
       mines: this.createDefaultMines(),
-      crusher: {
-        oreQueue: [],
-        dustStored: [],
-        max: 20,
-        progress: 0
-      },
-      refiner: {
-        stoneInput: 0,
-        dustQueue: [],
-        refinedStored: [],
-        max: 25,
-        progress: 0
-      },
       masonStations: [
         { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0 }
       ],
+      crusherStations: [
+        { id: 1, c: 4, r: 3, oreQueue: [], dustStored: [], max: 20, progress: 0 }
+      ],
+      refinerStations: [
+        { id: 1, c: 13, r: 3, stoneInput: 0, dustQueue: [], refinedStored: [], max: 25, progress: 0 }
+      ],
       nextStationId: 2,
-      // 1x1 Lagerkisten auf dem Raster: { id, c, r, capacity: 4, items: [] }
       crates: [
         { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [] },
         { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [] }
       ],
       nextCrateId: 3,
-      // 1x1 Foerderbaender auf dem Raster: { id, c, r, dir: 'RIGHT'|'DOWN'|'LEFT'|'UP', item: null, progress: 0 }
       conveyors: [],
       nextConveyorId: 1,
       buildDir: 'RIGHT',
@@ -71,13 +62,17 @@ Game.State = {
         PATH: Game.Config.BUILD_ITEMS.PATH.baseCost,
         CRATE: Game.Config.BUILD_ITEMS.CRATE.baseCost,
         CONVEYOR: Game.Config.BUILD_ITEMS.CONVEYOR.baseCost,
-        MASON: Game.Config.BUILD_ITEMS.MASON.baseCost
+        MASON: Game.Config.BUILD_ITEMS.MASON.baseCost,
+        CRUSHER: Game.Config.BUILD_ITEMS.CRUSHER.baseCost,
+        REFINER: Game.Config.BUILD_ITEMS.REFINER.baseCost
       },
       inventory: {
         PATH: 0,
         CRATE: 2,
         CONVEYOR: 4,
-        MASON: 0
+        MASON: 0,
+        CRUSHER: 0,
+        REFINER: 0
       },
       selectedHotbarSlot: 1,
       tower: {

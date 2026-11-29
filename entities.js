@@ -21,7 +21,7 @@ Game.Entities = {
     if (!def || !mState || !mState.unlocked || mState.stored >= mState.max) return;
 
     mState.progress += 0.32 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(def.wx + 37, def.wy + 20, 24, def.dust);
+    this.spawnDust(def.wx + 37, def.wy + 18, 24, def.dust);
     Game.Audio.beep(260, 0.04, 'square');
     if (mState.progress >= 1) {
       mState.progress = 0;
@@ -29,15 +29,16 @@ Game.Entities = {
     }
   },
 
-  crushClick() {
+  crushClick(station) {
     const s = Game.State.data;
-    const cr = s.crusher;
-    if (cr.oreQueue.length === 0 || cr.dustStored.length >= cr.max) return;
+    const cr = station || Game.World.getCrusherAt(s.player.wx, s.player.wy, 16) || s.crusherStations[0];
+    if (!cr || cr.oreQueue.length === 0 || cr.dustStored.length >= cr.max) return;
 
+    const b = Game.World.getStationBounds(cr);
     const mat = cr.oreQueue[0];
     const def = Game.Config.MINES[mat];
     cr.progress += 0.38 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(Game.Config.CRUSHER.wx + 37, Game.Config.CRUSHER.wy + 28, 26, def ? def.dust : '#fff');
+    this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
     Game.Audio.beep(170, 0.05, 'sawtooth');
     if (cr.progress >= 1) {
       cr.progress = 0;
@@ -46,15 +47,16 @@ Game.Entities = {
     }
   },
 
-  refineClick() {
+  refineClick(station) {
     const s = Game.State.data;
-    const rf = s.refiner;
-    if (rf.stoneInput <= 0 || rf.dustQueue.length === 0 || rf.refinedStored.length >= rf.max) return;
+    const rf = station || Game.World.getRefinerAt(s.player.wx, s.player.wy, 16) || s.refinerStations[0];
+    if (!rf || rf.stoneInput <= 0 || rf.dustQueue.length === 0 || rf.refinedStored.length >= rf.max) return;
 
+    const b = Game.World.getStationBounds(rf);
     const mat = rf.dustQueue[0];
     const def = Game.Config.MINES[mat];
     rf.progress += 0.36 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(Game.Config.REFINER.wx + 45, Game.Config.REFINER.wy + 32, 28, def ? def.dust : '#ffd54f');
+    this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
     Game.Audio.beep(440, 0.05, 'sine');
     if (rf.progress >= 1) {
       rf.progress = 0;
@@ -66,7 +68,7 @@ Game.Entities = {
 
   cutClick(station) {
     const s = Game.State.data;
-    const st = station || Game.World.getStationAt(s.player.wx, s.player.wy, 16) || s.masonStations[0];
+    const st = station || Game.World.getMasonAt(s.player.wx, s.player.wy, 16) || s.masonStations[0];
     if (!st || st.rawInput <= 0 || st.cutStored >= st.max) return;
 
     const b = Game.World.getStationBounds(st);
@@ -101,7 +103,7 @@ Game.Entities = {
       }
     }
 
-    // 2. Ausgewaehlten Gegenstand (Lagerkiste, Foerderband, Weg, Steinmetz) platzieren
+    // 2. Ausgewaehlten Gegenstand (Lagerkiste, Foerderband, Weg, Station) platzieren
     if (Game.World.placeSelectedInventoryItem()) {
       return true;
     }
@@ -153,24 +155,26 @@ Game.Entities = {
         continue;
       }
 
-      // 3. Zerkleinerer (fertige Staub-Koerbe)
-      if (Game.World.isAtCrusher(pos.wx, pos.wy, 22) && s.crusher.dustStored.length > 0) {
-        const mat = s.crusher.dustStored.shift();
+      // 3. Zerkleinerungsstationen (fertige Staub-Koerbe)
+      const nearCrusher = Game.World.getCrusherAt(pos.wx, pos.wy, 20);
+      if (nearCrusher && nearCrusher.dustStored.length > 0) {
+        const mat = nearCrusher.dustStored.shift();
         crate.items.push({ kind: 'DUST_BASKET', mat });
         continue;
       }
 
-      // 4. Veredler (fertige edle Bloecke)
-      if (Game.World.isAtRefiner(pos.wx, pos.wy, 24) && s.refiner.refinedStored.length > 0) {
-        const blockType = s.refiner.refinedStored.shift();
+      // 4. Veredlungsstationen (fertige edle Bloecke)
+      const nearRefiner = Game.World.getRefinerAt(pos.wx, pos.wy, 20);
+      if (nearRefiner && nearRefiner.refinedStored.length > 0) {
+        const blockType = nearRefiner.refinedStored.shift();
         crate.items.push({ kind: 'PLACEABLE_BLOCK', blockType });
         continue;
       }
 
       // 5. Steinmetz-Stationen (fertige polierte Steine)
-      const nearStation = Game.World.getStationAt(pos.wx, pos.wy, 20);
-      if (nearStation && nearStation.cutStored > 0) {
-        nearStation.cutStored--;
+      const nearMason = Game.World.getMasonAt(pos.wx, pos.wy, 20);
+      if (nearMason && nearMason.cutStored > 0) {
+        nearMason.cutStored--;
         crate.items.push({ kind: 'PLACEABLE_BLOCK', blockType: 'STONE' });
         continue;
       }
@@ -216,32 +220,34 @@ Game.Entities = {
     if (nextR < 0 || nextR >= ROWS || nextC < 0 || nextC >= COLS) return false;
 
     // 4. Ziel ist eine Steinmetz-Station (nimmt Rohsteine an)
-    const st = Game.World.getStationAt(targetPos.wx, targetPos.wy, 4);
-    if (st && item.kind === 'RAW' && st.rawInput < st.max) {
-      st.rawInput++;
+    const masonSt = Game.World.getMasonAt(targetPos.wx, targetPos.wy, 4);
+    if (masonSt && item.kind === 'RAW' && masonSt.rawInput < masonSt.max) {
+      masonSt.rawInput++;
       cv.item = null;
       cv.progress = 0;
       return true;
     }
 
-    // 5. Ziel ist der Zerkleinerer (nimmt Erz-Bloecke an)
-    if (Game.World.isAtCrusher(targetPos.wx, targetPos.wy, 10) && item.kind === 'ORE_BLOCK' && s.crusher.oreQueue.length < s.crusher.max) {
-      s.crusher.oreQueue.push(item.mat);
+    // 5. Ziel ist eine Zerkleinerungsstation (nimmt Erz-Bloecke an)
+    const crusherSt = Game.World.getCrusherAt(targetPos.wx, targetPos.wy, 4);
+    if (crusherSt && item.kind === 'ORE_BLOCK' && crusherSt.oreQueue.length < crusherSt.max) {
+      crusherSt.oreQueue.push(item.mat);
       cv.item = null;
       cv.progress = 0;
       return true;
     }
 
-    // 6. Ziel ist der Veredler (nimmt polierte Steine & Staub-Koerbe an)
-    if (Game.World.isAtRefiner(targetPos.wx, targetPos.wy, 10)) {
-      if (item.kind === 'PLACEABLE_BLOCK' && item.blockType === 'STONE' && s.refiner.stoneInput < s.refiner.max) {
-        s.refiner.stoneInput++;
+    // 6. Ziel ist eine Veredlungsstation (nimmt polierte Steine & Staub-Koerbe an)
+    const refinerSt = Game.World.getRefinerAt(targetPos.wx, targetPos.wy, 4);
+    if (refinerSt) {
+      if (item.kind === 'PLACEABLE_BLOCK' && item.blockType === 'STONE' && refinerSt.stoneInput < refinerSt.max) {
+        refinerSt.stoneInput++;
         cv.item = null;
         cv.progress = 0;
         return true;
       }
-      if (item.kind === 'DUST_BASKET' && s.refiner.dustQueue.length < s.refiner.max) {
-        s.refiner.dustQueue.push(item.mat);
+      if (item.kind === 'DUST_BASKET' && refinerSt.dustQueue.length < refinerSt.max) {
+        refinerSt.dustQueue.push(item.mat);
         cv.item = null;
         cv.progress = 0;
         return true;
@@ -294,8 +300,6 @@ Game.Entities = {
     const p = s.player;
     const q = s.quarry;
     const t = s.tower;
-    const cr = s.crusher;
-    const rf = s.refiner;
     let dx = 0;
     let dy = 0;
 
@@ -344,7 +348,7 @@ Game.Entities = {
         if (mState.progress >= 1) {
           mState.progress = 0;
           mState.stored++;
-          this.spawnDust(def.wx + 37, def.wy + 20, 22, def.dust);
+          this.spawnDust(def.wx + 37, def.wy + 18, 22, def.dust);
         }
       }
       while (p.carryItems.length < maxCarry && mState.stored > 0) {
@@ -353,96 +357,100 @@ Game.Entities = {
       }
     }
 
-    // 3. Zerkleinerer: Erz-Bloecke einlegen -> zermahlen -> Staub-Koerbe aufnehmen
-    if (Game.World.isAtCrusher(p.wx, p.wy, 14)) {
+    // 3. Zerkleinerungsstationen (3x3): Erz-Bloecke einlegen -> zermahlen -> Staub-Koerbe aufnehmen
+    const activeCrusher = Game.World.getCrusherAt(p.wx, p.wy, 12);
+    if (activeCrusher) {
+      const b = Game.World.getStationBounds(activeCrusher);
       for (let i = p.carryItems.length - 1; i >= 0; i--) {
-        if (p.carryItems[i].kind === 'ORE_BLOCK' && cr.oreQueue.length < cr.max) {
-          cr.oreQueue.push(p.carryItems[i].mat);
+        if (p.carryItems[i].kind === 'ORE_BLOCK' && activeCrusher.oreQueue.length < activeCrusher.max) {
+          activeCrusher.oreQueue.push(p.carryItems[i].mat);
           p.carryItems.splice(i, 1);
           Game.Audio.beep(220, 0.04);
         }
       }
 
-      if (cr.oreQueue.length > 0 && cr.dustStored.length < cr.max) {
-        const mat = cr.oreQueue[0];
+      if (activeCrusher.oreQueue.length > 0 && activeCrusher.dustStored.length < activeCrusher.max) {
+        const mat = activeCrusher.oreQueue[0];
         const def = Game.Config.MINES[mat];
-        cr.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
-        if (cr.progress >= 1) {
-          cr.progress = 0;
-          cr.oreQueue.shift();
-          cr.dustStored.push(mat);
-          this.spawnDust(Game.Config.CRUSHER.wx + 37, Game.Config.CRUSHER.wy + 28, 26, def ? def.dust : '#fff');
+        activeCrusher.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
+        if (activeCrusher.progress >= 1) {
+          activeCrusher.progress = 0;
+          activeCrusher.oreQueue.shift();
+          activeCrusher.dustStored.push(mat);
+          this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
           Game.Audio.beep(190, 0.04, 'sawtooth');
         }
       }
 
-      while (p.carryItems.length < maxCarry && cr.dustStored.length > 0) {
-        const mat = cr.dustStored.shift();
+      while (p.carryItems.length < maxCarry && activeCrusher.dustStored.length > 0) {
+        const mat = activeCrusher.dustStored.shift();
         p.carryItems.push({ kind: 'DUST_BASKET', mat });
       }
     }
 
-    // 4. Veredler: Polierte Steine & Staub-Koerbe einlegen -> edle Bloecke herstellen & aufnehmen
-    if (Game.World.isAtRefiner(p.wx, p.wy, 14)) {
+    // 4. Veredlungsstationen (3x3): Polierte Steine & Staub-Koerbe einlegen -> edle Bloecke herstellen & aufnehmen
+    const activeRefiner = Game.World.getRefinerAt(p.wx, p.wy, 12);
+    if (activeRefiner) {
+      const b = Game.World.getStationBounds(activeRefiner);
       for (let i = p.carryItems.length - 1; i >= 0; i--) {
         const it = p.carryItems[i];
-        if (it.kind === 'PLACEABLE_BLOCK' && it.blockType === 'STONE' && rf.stoneInput < rf.max) {
-          rf.stoneInput++;
+        if (it.kind === 'PLACEABLE_BLOCK' && it.blockType === 'STONE' && activeRefiner.stoneInput < activeRefiner.max) {
+          activeRefiner.stoneInput++;
           p.carryItems.splice(i, 1);
           Game.Audio.beep(300, 0.04);
-        } else if (it.kind === 'DUST_BASKET' && rf.dustQueue.length < rf.max) {
-          rf.dustQueue.push(it.mat);
+        } else if (it.kind === 'DUST_BASKET' && activeRefiner.dustQueue.length < activeRefiner.max) {
+          activeRefiner.dustQueue.push(it.mat);
           p.carryItems.splice(i, 1);
           Game.Audio.beep(380, 0.04);
         }
       }
 
-      if (rf.stoneInput > 0 && rf.dustQueue.length > 0 && rf.refinedStored.length < rf.max) {
-        const mat = rf.dustQueue[0];
+      if (activeRefiner.stoneInput > 0 && activeRefiner.dustQueue.length > 0 && activeRefiner.refinedStored.length < activeRefiner.max) {
+        const mat = activeRefiner.dustQueue[0];
         const def = Game.Config.MINES[mat];
-        rf.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
-        if (rf.progress >= 1) {
-          rf.progress = 0;
-          rf.stoneInput--;
-          rf.dustQueue.shift();
-          rf.refinedStored.push(def ? def.blockType : 'STONE');
-          this.spawnDust(Game.Config.REFINER.wx + 45, Game.Config.REFINER.wy + 32, 28, def ? def.dust : '#ffd54f');
+        activeRefiner.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
+        if (activeRefiner.progress >= 1) {
+          activeRefiner.progress = 0;
+          activeRefiner.stoneInput--;
+          activeRefiner.dustQueue.shift();
+          activeRefiner.refinedStored.push(def ? def.blockType : 'STONE');
+          this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
           Game.Audio.beep(480, 0.05, 'sine');
         }
       }
 
-      while (p.carryItems.length < maxCarry && rf.refinedStored.length > 0) {
-        const blockType = rf.refinedStored.shift();
+      while (p.carryItems.length < maxCarry && activeRefiner.refinedStored.length > 0) {
+        const blockType = activeRefiner.refinedStored.shift();
         p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType });
       }
     }
 
     // 5. Alle 3x3 Steinmetz-Stationen: Rohsteine abladen, behauen und polierte Bausteine aufnehmen
-    const activeStation = Game.World.getStationAt(p.wx, p.wy, 12);
-    if (activeStation) {
-      const b = Game.World.getStationBounds(activeStation);
+    const activeMason = Game.World.getMasonAt(p.wx, p.wy, 12);
+    if (activeMason) {
+      const b = Game.World.getStationBounds(activeMason);
       for (let i = p.carryItems.length - 1; i >= 0; i--) {
-        if (p.carryItems[i].kind === 'RAW' && activeStation.rawInput < activeStation.max) {
-          activeStation.rawInput++;
+        if (p.carryItems[i].kind === 'RAW' && activeMason.rawInput < activeMason.max) {
+          activeMason.rawInput++;
           p.carryItems.splice(i, 1);
           Game.Audio.beep(280, 0.04);
         }
       }
 
-      if (activeStation.rawInput > 0 && activeStation.cutStored < activeStation.max) {
-        activeStation.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2);
-        if (activeStation.progress >= 1) {
-          activeStation.progress = 0;
-          activeStation.rawInput--;
-          activeStation.cutStored++;
+      if (activeMason.rawInput > 0 && activeMason.cutStored < activeMason.max) {
+        activeMason.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2);
+        if (activeMason.progress >= 1) {
+          activeMason.progress = 0;
+          activeMason.rawInput--;
+          activeMason.cutStored++;
           this.spawnDust(b.cx, p.wy, 24, Game.Config.BLOCK_TYPES.STONE.top);
           Game.Audio.beep(360, 0.04, 'triangle');
         }
       }
 
       if (p.wx >= b.cx + 4) {
-        while (p.carryItems.length < maxCarry && activeStation.cutStored > 0) {
-          activeStation.cutStored--;
+        while (p.carryItems.length < maxCarry && activeMason.cutStored > 0) {
+          activeMason.cutStored--;
           p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType: 'STONE' });
         }
       }
@@ -455,14 +463,12 @@ Game.Entities = {
     if (pc >= 0 && pc < COLS && pr >= 0 && pr < ROWS) {
       const crate = Game.World.getCrateAtCell(pr, pc);
       if (crate) {
-        // Wenn Spieler etwas traegt -> in Kiste ablegen
         if (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
           while (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
             crate.items.push(p.carryItems.shift());
           }
           Game.Audio.beep(310, 0.04);
         } else if (p.carryItems.length === 0 && crate.items.length > 0) {
-          // Wenn Spieler leere Haende hat -> aus Kiste aufnehmen
           while (p.carryItems.length < maxCarry && crate.items.length > 0) {
             p.carryItems.push(crate.items.shift());
           }
@@ -480,19 +486,25 @@ Game.Entities = {
     }
   },
 
-  // Nur stationaere Helfer an den Stationen (keine laufenden Helfer-Igel mehr)
+  // Stationaere Helfer an den Stationen + Bauer (Bauarbeiter) an der Baugruppe
   updateWorkers(dt) {
     const s = Game.State.data;
     const q = s.quarry;
-    const cr = s.crusher;
-    const rf = s.refiner;
-    const stations = s.masonStations;
+    const t = s.tower;
+    const masons = s.masonStations;
+    const crushers = s.crusherStations;
+    const refiners = s.refinerStations;
+    const { TX, TY, BS } = Game.Config.TOWER;
 
     for (let wi = 0; wi < s.workers.length; wi++) {
       const w = s.workers[wi];
+      if (!Array.isArray(w.carryItems)) w.carryItems = [];
+      const wSpd = 145 + (w.stats.speed ? w.stats.speed.lvl - 1 : 0) * 26;
+      const wCarryCap = w.stats.carry ? w.stats.carry.lvl : 1;
       const wMineLvl = w.stats.mine ? w.stats.mine.lvl : 1;
       const wMasonLvl = w.stats.mason ? w.stats.mason.lvl : 1;
       const wRefineLvl = w.stats.refine ? w.stats.refine.lvl : 1;
+      const wBuildLvl = w.stats.build ? w.stats.build.lvl : 1;
 
       if (w.role === 'MINER') {
         if (q.rawStored < q.max) {
@@ -505,10 +517,10 @@ Game.Entities = {
           }
         }
       } else if (w.role === 'MASON') {
-        let st = stations.find(item => item.id === w.targetStationId && item.rawInput > 0 && item.cutStored < item.max);
+        let st = masons.find(item => item.id === w.targetStationId && item.rawInput > 0 && item.cutStored < item.max);
         if (!st) {
-          const candidates = stations.filter(item => item.rawInput > 0 && item.cutStored < item.max);
-          st = candidates.length > 0 ? candidates[wi % candidates.length] : stations[wi % stations.length];
+          const candidates = masons.filter(item => item.rawInput > 0 && item.cutStored < item.max);
+          st = candidates.length > 0 ? candidates[wi % candidates.length] : masons[wi % masons.length];
           if (st) w.targetStationId = st.id;
         }
         if (st) {
@@ -534,43 +546,142 @@ Game.Entities = {
           const def = Game.Config.MINES[bestKey];
           const mState = s.mines[bestKey];
           w.wx = def.wx + 22 + (wi % 3) * 14;
-          w.wy = def.wy + 46;
+          w.wy = def.wy + 40;
           if (mState.stored < mState.max) {
             w.prog += dt * (0.35 + wMineLvl * 0.16);
             if (w.prog >= 1) {
               w.prog = 0;
               mState.stored = Math.min(mState.max, mState.stored + 1);
-              this.spawnDust(def.wx + 37, def.wy + 20, 22, def.dust);
+              this.spawnDust(def.wx + 37, def.wy + 18, 22, def.dust);
             }
           }
         }
       } else if (w.role === 'CRUSHER_WORKER') {
-        w.wx = Game.Config.CRUSHER.wx + 24 + (wi % 3) * 12;
-        w.wy = Game.Config.CRUSHER.wy + 64;
-        if (cr.oreQueue.length > 0 && cr.dustStored.length < cr.max) {
-          const mat = cr.oreQueue[0];
-          const def = Game.Config.MINES[mat];
-          w.prog += dt * (0.45 + wRefineLvl * 0.2);
-          if (w.prog >= 1) {
-            w.prog = 0;
-            cr.oreQueue.shift();
-            cr.dustStored.push(mat);
-            this.spawnDust(Game.Config.CRUSHER.wx + 37, Game.Config.CRUSHER.wy + 28, 26, def ? def.dust : '#fff');
+        let cr = crushers.find(item => item.id === w.targetStationId && item.oreQueue.length > 0 && item.dustStored.length < item.max);
+        if (!cr) {
+          const candidates = crushers.filter(item => item.oreQueue.length > 0 && item.dustStored.length < item.max);
+          cr = candidates.length > 0 ? candidates[wi % candidates.length] : crushers[wi % crushers.length];
+          if (cr) w.targetStationId = cr.id;
+        }
+        if (cr) {
+          const b = Game.World.getStationBounds(cr);
+          w.wx = b.cx + ((wi % 3) - 1) * 8;
+          w.wy = b.cy - 12 + (wi % 3) * 12;
+          if (cr.oreQueue.length > 0 && cr.dustStored.length < cr.max) {
+            const mat = cr.oreQueue[0];
+            const def = Game.Config.MINES[mat];
+            w.prog += dt * (0.45 + wRefineLvl * 0.2);
+            if (w.prog >= 1) {
+              w.prog = 0;
+              cr.oreQueue.shift();
+              cr.dustStored.push(mat);
+              this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
+            }
           }
         }
       } else if (w.role === 'REFINER_WORKER') {
-        w.wx = Game.Config.REFINER.wx + 28 + (wi % 3) * 14;
-        w.wy = Game.Config.REFINER.wy + 72;
-        if (rf.stoneInput > 0 && rf.dustQueue.length > 0 && rf.refinedStored.length < rf.max) {
-          const mat = rf.dustQueue[0];
-          const def = Game.Config.MINES[mat];
-          w.prog += dt * (0.45 + wRefineLvl * 0.2);
-          if (w.prog >= 1) {
-            w.prog = 0;
-            rf.stoneInput--;
-            rf.dustQueue.shift();
-            rf.refinedStored.push(def ? def.blockType : 'STONE');
-            this.spawnDust(Game.Config.REFINER.wx + 45, Game.Config.REFINER.wy + 32, 28, def ? def.dust : '#ffd54f');
+        let rf = refiners.find(item => item.id === w.targetStationId && item.stoneInput > 0 && item.dustQueue.length > 0 && item.refinedStored.length < item.max);
+        if (!rf) {
+          const candidates = refiners.filter(item => item.stoneInput > 0 && item.dustQueue.length > 0 && item.refinedStored.length < item.max);
+          rf = candidates.length > 0 ? candidates[wi % candidates.length] : refiners[wi % refiners.length];
+          if (rf) w.targetStationId = rf.id;
+        }
+        if (rf) {
+          const b = Game.World.getStationBounds(rf);
+          w.wx = b.cx + ((wi % 3) - 1) * 8;
+          w.wy = b.cy - 12 + (wi % 3) * 12;
+          if (rf.stoneInput > 0 && rf.dustQueue.length > 0 && rf.refinedStored.length < rf.max) {
+            const mat = rf.dustQueue[0];
+            const def = Game.Config.MINES[mat];
+            w.prog += dt * (0.45 + wRefineLvl * 0.2);
+            if (w.prog >= 1) {
+              w.prog = 0;
+              rf.stoneInput--;
+              rf.dustQueue.shift();
+              rf.refinedStored.push(def ? def.blockType : 'STONE');
+              this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
+            }
+          }
+        }
+      } else if (w.role === 'BUILDER') {
+        // Bauer (Bauarbeiter): nimmt Bausteine aus der Baugruppen-Ablage und baut sie in das 8x8 Raster ein
+        if (!w.task || w.task === 'IDLE') {
+          if (w.carryItems.length > 0) {
+            const nextIdx = t.grid.findIndex(v => !v);
+            if (nextIdx !== -1) {
+              w.targetIdx = nextIdx;
+              w.task = 'TO_SLOT';
+            }
+          } else if (t.staged.length > 0 && t.grid.some(v => !v)) {
+            w.task = 'TO_STAGED';
+          }
+        } else if (w.task === 'TO_STAGED') {
+          const sx = 780;
+          const sy = 280;
+          const vx = sx - w.wx;
+          const vy = sy - w.wy;
+          const d = Math.hypot(vx, vy);
+          w.dir = vx >= 0 ? 1 : -1;
+          w.rolling = true;
+
+          if (d < 8) {
+            w.rolling = false;
+            const missingCount = t.grid.filter(v => !v).length;
+            if (t.staged.length > 0 && missingCount > 0) {
+              const take = Math.min(wCarryCap, t.staged.length, missingCount);
+              for (let k = 0; k < take; k++) {
+                w.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType: t.staged.shift() });
+              }
+              w.targetIdx = t.grid.findIndex(v => !v);
+              w.prog = 0;
+              w.task = 'TO_SLOT';
+            } else {
+              w.task = 'IDLE';
+            }
+          } else {
+            w.wx += (vx / d) * wSpd * 1.15 * dt;
+            w.wy += (vy / d) * wSpd * 1.15 * dt;
+          }
+        } else if (w.task === 'TO_SLOT') {
+          if (w.carryItems.length === 0) {
+            w.task = 'TO_STAGED';
+            continue;
+          }
+          if (w.targetIdx < 0 || w.targetIdx >= 64 || t.grid[w.targetIdx]) {
+            w.targetIdx = t.grid.findIndex(v => !v);
+            if (w.targetIdx === -1) {
+              w.task = 'IDLE';
+              continue;
+            }
+          }
+
+          const gx = w.targetIdx % 8;
+          const gz = Math.floor(w.targetIdx / 8);
+          const slotWx = TX + gx * BS + BS / 2;
+          const slotWy = TY + gz * BS + BS / 2;
+          const vx = slotWx - w.wx;
+          const vy = slotWy - w.wy;
+          const d = Math.hypot(vx, vy);
+          w.dir = vx >= 0 ? 1 : -1;
+          w.rolling = false;
+
+          if (d < 6) {
+            w.prog += dt * (0.95 + wBuildLvl * 0.35);
+            if (w.prog >= 1) {
+              w.prog = 0;
+              const nextBlock = w.carryItems[0];
+              if (Game.Economy.placeBlockAt(w.targetIdx, slotWx, slotWy, nextBlock.blockType || 'STONE')) {
+                w.carryItems.shift();
+                if (w.carryItems.length === 0) {
+                  w.task = 'TO_STAGED';
+                } else {
+                  w.targetIdx = t.grid.findIndex(v => !v);
+                }
+              }
+            }
+          } else {
+            w.wx += (vx / d) * wSpd * 0.95 * dt;
+            w.wy += (vy / d) * wSpd * 0.95 * dt;
           }
         }
       }

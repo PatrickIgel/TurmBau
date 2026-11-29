@@ -133,7 +133,7 @@ canvas {
 }
 
 .modal-box {
-  width: 720px;
+  width: 740px;
   max-width: 95vw;
   max-height: 84vh;
   background: #263238;
@@ -217,7 +217,7 @@ canvas {
 .hire-card p {
   font-size: 13px;
   color: #eceff1;
-  max-width: 500px;
+  max-width: 520px;
   line-height: 1.4;
 }
 
@@ -523,6 +523,14 @@ canvas {
 
 .hotbar-icon.conveyor {
   background: #00acc1;
+}
+
+.hotbar-icon.crusher {
+  background: #546e7a;
+}
+
+.hotbar-icon.refiner {
+  background: #8e24aa;
 }
 
 .hotbar-label {

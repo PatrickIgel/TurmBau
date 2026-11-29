@@ -199,9 +199,9 @@ Game.HUD = {
       const card = document.createElement('div');
       card.className = 'hire-card';
       card.innerHTML = `
-        <h3>Neuen Stations-Helfer einstellen</h3>
-        <p>Stelle einen stationären Igel-Helfer für deine Abbau- oder Verarbeitungsstationen ein. Den Transport zwischen den Stationen übernehmen deine <strong>Lagerkisten &amp; Förderbänder</strong>.</p>
-        <div>Aktuelle Stations-Helfer: <strong>${s.workers.length}</strong></div>
+        <h3>Neuen Helfer einstellen</h3>
+        <p>Stelle einen Igel-Helfer ein. Du kannst ihn als <strong>Bauer (Bauarbeiter)</strong> an der Baugruppe oder an einer deiner Abbau- und Verarbeitungsstationen einsetzen.</p>
+        <div>Aktuelle Helfer: <strong>${s.workers.length}</strong></div>
       `;
 
       const hireBtn = document.createElement('button');
@@ -219,7 +219,7 @@ Game.HUD = {
     if (s.workers.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'hire-card';
-      empty.innerHTML = '<p>Du hast noch keine Stations-Helfer eingestellt. Wechsle in den Tab <strong>NEUER HELFER</strong>, um deinen ersten Igel anzuheuern.</p>';
+      empty.innerHTML = '<p>Du hast noch keine Helfer eingestellt. Wechsle in den Tab <strong>NEUER HELFER</strong>, um deinen ersten Igel anzuheuern.</p>';
       body.appendChild(empty);
       return;
     }
@@ -229,7 +229,10 @@ Game.HUD = {
     const roleLabels = Game.Config.HELPER_ROLES;
 
     for (const w of s.workers) {
+      if (!w.stats.speed)  w.stats.speed  = { lvl: 1, cost: 8,  mult: 1.55 };
+      if (!w.stats.carry)  w.stats.carry  = { lvl: 1, cost: 12, mult: 1.75 };
       if (!w.stats.refine) w.stats.refine = { lvl: 1, cost: 12, mult: 1.65 };
+      if (!w.stats.build)  w.stats.build  = { lvl: 1, cost: 10, mult: 1.6 };
 
       const isSelected = this.selectedHelperId === w.id;
       const item = document.createElement('div');
@@ -253,7 +256,7 @@ Game.HUD = {
 
         const roleTitle = document.createElement('div');
         roleTitle.className = 'detail-section-title';
-        roleTitle.textContent = 'Station zuweisen';
+        roleTitle.textContent = 'Aufgabe zuweisen';
         details.appendChild(roleTitle);
 
         const roleGrid = document.createElement('div');
@@ -269,12 +272,15 @@ Game.HUD = {
 
         const statTitle = document.createElement('div');
         statTitle.className = 'detail-section-title';
-        statTitle.textContent = 'Stations-Helfer verbessern';
+        statTitle.textContent = 'Helfer verbessern';
         details.appendChild(statTitle);
 
         const statGrid = document.createElement('div');
         statGrid.className = 'stat-grid';
         const statDefs = [
+          { key: 'speed',  label: 'Bauer Lauf-Tempo' },
+          { key: 'carry',  label: 'Bauer Tragekapazität' },
+          { key: 'build',  label: 'Bauer Bau-Tempo' },
           { key: 'mine',   label: 'Abbau Tempo/Kap.' },
           { key: 'mason',  label: 'Steinmetz Tempo/Kap.' },
           { key: 'refine', label: 'Zerkleinerer & Veredler' }
@@ -334,6 +340,9 @@ Game.HUD = {
     const totalMasonCut = s.masonStations.reduce((sum, st) => sum + st.cutStored, 0);
     const totalMasonMax = s.masonStations.reduce((sum, st) => sum + st.max, 0);
 
+    const totalRefined = s.refinerStations.reduce((sum, st) => sum + st.refinedStored.length, 0);
+    const totalRefinerMax = s.refinerStations.reduce((sum, st) => sum + st.max, 0);
+
     document.getElementById('moneyTxt').textContent = s.money.toLocaleString('de-DE') + ' EUR';
     document.getElementById('floorTxt').textContent = `${s.floor}`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
@@ -341,7 +350,7 @@ Game.HUD = {
     document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
     document.getElementById('masonRawTxt').textContent = `${totalMasonRaw}/${totalMasonMax}`;
     document.getElementById('cutTxt').textContent = `${totalMasonCut}/${totalMasonMax}`;
-    document.getElementById('refinerTxt').textContent = `${s.refiner.refinedStored.length}/${s.refiner.max}`;
+    document.getElementById('refinerTxt').textContent = `${totalRefined}/${totalRefinerMax}`;
     document.getElementById('helperCountTxt').textContent = s.workers.length;
     document.getElementById('tabHelperCount').textContent = s.workers.length;
 
