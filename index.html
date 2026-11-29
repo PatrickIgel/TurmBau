@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>Hedgehog Tower Builder</title>
-  <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -57,24 +56,47 @@
     </div>
   </div>
 
-  <!-- 1. Core -->
-  <script src="config.js"></script>
-  <script src="state.js"></script>
-  <script src="storage.js"></script>
-  <!-- 2. Systems -->
-  <script src="audio.js"></script>
-  <script src="pathfinding.js"></script>
-  <script src="economy.js"></script>
-  <script src="world.js"></script>
-  <script src="entities.js"></script>
-  <script src="simulation.js"></script>
-  <!-- 3. Render -->
-  <script src="projection.js"></script>
-  <script src="worldRenderer.js"></script>
-  <script src="entityRenderer.js"></script>
-  <!-- 4. UI & Main -->
-  <script src="input.js"></script>
-  <script src="hud.js"></script>
-  <script src="main.js"></script>
+  <script>
+    (async function () {
+      const v = Date.now();
+
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = `style.css?v=${v}`;
+      document.head.appendChild(link);
+
+      const scripts = [
+        // 1. Core
+        'config.js',
+        'state.js',
+        'storage.js',
+        // 2. Systems
+        'audio.js',
+        'pathfinding.js',
+        'economy.js',
+        'world.js',
+        'entities.js',
+        'simulation.js',
+        // 3. Render
+        'projection.js',
+        'worldRenderer.js',
+        'entityRenderer.js',
+        // 4. UI & Main
+        'input.js',
+        'hud.js',
+        'main.js'
+      ];
+
+      for (const src of scripts) {
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = `${src}?v=${v}`;
+          s.onload = resolve;
+          s.onerror = reject;
+          document.body.appendChild(s);
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
