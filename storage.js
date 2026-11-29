@@ -17,6 +17,8 @@ Game.Storage = {
         tower: s.tower,
         grid: s.grid,
         player: s.player,
+        helperHireCost: s.helperHireCost,
+        nextHelperId: s.nextHelperId,
         workers: s.workers,
         upgrades: s.upgrades,
         savedAt: Date.now()
@@ -33,13 +35,15 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 3) return false;
+      if (!saved || saved.version !== 4) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
       s.floor = Math.max(1, Number(saved.floor) || 1);
       s.placedInFloor = Math.max(0, Math.min(63, Number(saved.placedInFloor) || 0));
       s.sound = saved.sound !== undefined ? Boolean(saved.sound) : true;
+      s.helperHireCost = Number(saved.helperHireCost) || Game.Config.HELPER_HIRE_BASE_COST;
+      s.nextHelperId = Number(saved.nextHelperId) || 1;
       if (saved.quarry) Object.assign(s.quarry, saved.quarry);
       if (saved.mason) Object.assign(s.mason, saved.mason);
       if (saved.tower && Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
@@ -73,6 +77,7 @@ Game.Storage = {
     Game.State.reset();
     Game.HUD.renderUpgrades();
     Game.HUD.syncButtons();
+    Game.HUD.renderHelperModal();
   },
 
   update(dt) {

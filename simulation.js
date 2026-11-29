@@ -7,7 +7,7 @@ Game.Simulation = {
     const baseSpd = 160 + (s.upgrades.speed.lvl - 1) * 26;
 
     Game.Entities.updatePlayer(dt, Game.Input.keys, baseSpd, maxCarry);
-    Game.Entities.updateWorkers(dt, baseSpd, maxCarry);
+    Game.Entities.updateWorkers(dt);
 
     s.popups.forEach(pop => {
       pop.wz += 32 * dt;

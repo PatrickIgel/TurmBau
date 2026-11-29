@@ -13,8 +13,16 @@ Game.Config = {
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
   FLOORS_PER_TIER: 5,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v3',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v4',
   AUTO_SAVE_INTERVAL: 10,
+  HELPER_HIRE_BASE_COST: 15,
+  HELPER_HIRE_MULT: 1.7,
+  HELPER_ROLES: {
+    MINER: 'Steinbruch',
+    MASON: 'Steinmetz',
+    CARRIER_MASON: 'Träger zum Steinmetz',
+    CARRIER_TOWER: 'Träger zur Baugruppe'
+  },
   MASON_GRID: {
     C_MIN: 9,
     C_MAX: 11,

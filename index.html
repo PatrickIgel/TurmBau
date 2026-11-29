@@ -21,11 +21,28 @@
         <button class="btn-sm active" id="toolMove">STEUERN</button>
         <button class="btn-sm" id="toolPath">WEG (2 EUR)</button>
         <button class="btn-sm" id="toolErase">ABRISS</button>
+        <button class="btn-sm shop-btn" id="helperShopBtn">HELFER-SHOP (<span id="helperCountTxt">0</span>)</button>
         <button class="btn-sm" id="soundBtn">TON: AN</button>
         <button class="btn-sm" id="saveBtn">SPEICHERN</button>
         <button class="btn-sm danger" id="resetBtn">NEUSTART</button>
       </div>
     </div>
+
+    <!-- Helfer-Shop Modal -->
+    <div class="modal-backdrop hidden" id="helperModal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="modal-title">HELFER-SHOP &amp; VERWALTUNG</div>
+          <button class="btn-sm danger" id="closeHelperModal">SCHLIESSEN</button>
+        </div>
+        <div class="modal-tabs">
+          <button class="tab-btn active" id="tabHireBtn">NEUER HELFER</button>
+          <button class="tab-btn" id="tabManageBtn">MEINE HELFER (<span id="tabHelperCount">0</span>)</button>
+        </div>
+        <div class="modal-body" id="helperModalBody"></div>
+      </div>
+    </div>
+
     <div class="hud-bottom">
       <div class="dpad">
         <button class="ctrl-btn red" data-key="ArrowLeft">LINKS</button>

@@ -130,65 +130,51 @@ Game.Entities = {
     }
   },
 
-  updateWorkers(dt, baseSpd, maxCarry) {
+  updateWorkers(dt) {
     const s = Game.State.data;
     const q = s.quarry;
     const m = s.mason;
 
     for (const w of s.workers) {
+      const wSpd = 145 + (w.stats.speed.lvl - 1) * 26;
+      const wCarryCap = w.stats.carry.lvl;
+      const wMineLvl = w.stats.mine.lvl;
+      const wMasonLvl = w.stats.mason.lvl;
+
       if (w.role === 'MINER') {
         if (q.rawStored < q.max) {
-          w.prog += dt * (0.4 + s.upgrades.mining.lvl * 0.15);
+          w.prog += dt * (0.4 + wMineLvl * 0.18);
           if (w.prog >= 1) {
             w.prog = 0;
-            q.rawStored++;
+            const yieldAmt = 1 + Math.floor((wMineLvl - 1) / 2);
+            q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
             this.spawnDust(w.wx, w.wy, 12, '#90a4ae');
           }
         }
       } else if (w.role === 'MASON') {
         if (m.rawInput > 0 && m.cutStored < m.max) {
-          w.prog += dt * (0.45 + s.upgrades.mining.lvl * 0.15);
+          w.prog += dt * (0.45 + wMasonLvl * 0.18);
           if (w.prog >= 1) {
             w.prog = 0;
-            m.rawInput--;
-            m.cutStored++;
+            const batchCap = 1 + Math.floor((wMasonLvl - 1) / 2);
+            const batch = Math.min(batchCap, m.rawInput, m.max - m.cutStored);
+            m.rawInput -= batch;
+            m.cutStored += batch;
             this.spawnDust(452, w.wy, 24, Game.Economy.getTier().top);
           }
         }
-      } else {
+      } else if (w.role === 'CARRIER_MASON') {
         if (!w.task || w.task === 'IDLE') {
-          if (w.wx < 415) {
-            if (q.rawStored > 0 && m.rawInput < m.max) {
-              const take = Math.min(maxCarry, q.rawStored, m.max - m.rawInput);
-              q.rawStored -= take;
-              w.carry = take;
-              w.carryType = 'RAW';
-              w.route = Game.Pathfinding.findRoute(11, 0, 11, 8);
-              w.step = 0;
-              w.task = 'RAW_TO_MASON';
-              w.rolling = false;
-            } else if (m.cutStored > 0) {
-              w.route = Game.Pathfinding.findRoute(11, 0, 11, 12);
-              w.step = 0;
-              w.task = 'GO_MASON_PICKUP';
-              w.rolling = false;
-            }
-          } else {
-            if (m.cutStored > 0) {
-              const take = Math.min(maxCarry, m.cutStored);
-              m.cutStored -= take;
-              w.carry = take;
-              w.carryType = 'CUT';
-              w.route = Game.Pathfinding.findRoute(11, 12, 11, 21);
-              w.step = 0;
-              w.task = 'CUT_TO_TOWER';
-              w.rolling = false;
-            } else {
-              w.route = Game.Pathfinding.findRoute(11, 12, 11, 0);
-              w.step = 0;
-              w.task = 'RETURN_QUARRY';
-              w.rolling = true;
-            }
+          if (q.rawStored > 0 && m.rawInput < m.max) {
+            const take = Math.min(wCarryCap, q.rawStored, m.max - m.rawInput);
+            q.rawStored -= take;
+            w.carry = take;
+            w.carryType = 'RAW';
+            w.route = Game.Pathfinding.findRoute(11, 0, 11, 8);
+            w.step = 0;
+            w.task = 'RAW_TO_MASON';
+            w.rolling = false;
+            w.dir = 1;
           }
         } else {
           const target = w.route[w.step];
@@ -199,7 +185,7 @@ Game.Entities = {
           const vx = target.wx - w.wx;
           const vy = target.wy - w.wy;
           const d = Math.hypot(vx, vy);
-          const spd = baseSpd * (w.rolling ? 1.2 : 0.85) * Game.Pathfinding.getSpeedMult(w.wx, w.wy);
+          const spd = wSpd * (w.rolling ? 1.25 : 0.9) * Game.Pathfinding.getSpeedMult(w.wx, w.wy);
 
           if (d < 8) {
             w.step++;
@@ -208,14 +194,52 @@ Game.Entities = {
                 m.rawInput = Math.min(m.max, m.rawInput + w.carry);
                 w.carry = 0;
                 w.carryType = null;
-                w.wx = 495;
+                w.route = Game.Pathfinding.findRoute(11, 8, 11, 0);
+                w.step = 0;
+                w.task = 'RETURN_QUARRY';
+                w.rolling = true;
+                w.dir = -1;
+              } else if (w.task === 'RETURN_QUARRY') {
+                w.wx = 165;
                 w.wy = 285;
+                w.rolling = false;
+                w.dir = 1;
                 w.task = 'IDLE';
-              } else if (w.task === 'GO_MASON_PICKUP') {
-                w.wx = 495;
-                w.wy = 285;
-                w.task = 'IDLE';
-              } else if (w.task === 'CUT_TO_TOWER') {
+              }
+            }
+          } else {
+            w.wx += (vx / d) * spd * dt;
+            w.wy += (vy / d) * spd * dt;
+          }
+        }
+      } else if (w.role === 'CARRIER_TOWER') {
+        if (!w.task || w.task === 'IDLE') {
+          if (m.cutStored > 0) {
+            const take = Math.min(wCarryCap, m.cutStored);
+            m.cutStored -= take;
+            w.carry = take;
+            w.carryType = 'CUT';
+            w.route = Game.Pathfinding.findRoute(11, 12, 11, 21);
+            w.step = 0;
+            w.task = 'CUT_TO_TOWER';
+            w.rolling = false;
+            w.dir = 1;
+          }
+        } else {
+          const target = w.route[w.step];
+          if (!target) {
+            w.task = 'IDLE';
+            continue;
+          }
+          const vx = target.wx - w.wx;
+          const vy = target.wy - w.wy;
+          const d = Math.hypot(vx, vy);
+          const spd = wSpd * (w.rolling ? 1.25 : 0.9) * Game.Pathfinding.getSpeedMult(w.wx, w.wy);
+
+          if (d < 8) {
+            w.step++;
+            if (w.step >= w.route.length) {
+              if (w.task === 'CUT_TO_TOWER') {
                 Game.Economy.placeBlocks(w.carry, w.wx, w.wy);
                 w.carry = 0;
                 w.carryType = null;
@@ -223,13 +247,12 @@ Game.Entities = {
                 w.step = 0;
                 w.task = 'RETURN_MASON';
                 w.rolling = true;
+                w.dir = -1;
               } else if (w.task === 'RETURN_MASON') {
-                w.rolling = false;
-                w.task = 'IDLE';
-              } else if (w.task === 'RETURN_QUARRY') {
-                w.wx = 165;
+                w.wx = 495;
                 w.wy = 285;
                 w.rolling = false;
+                w.dir = 1;
                 w.task = 'IDLE';
               }
             }

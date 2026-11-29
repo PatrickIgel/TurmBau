@@ -86,6 +86,11 @@ canvas {
   color: #111;
 }
 
+.btn-sm.shop-btn {
+  background: #0277bd;
+  color: #fff;
+}
+
 .btn-sm.danger {
   background: #c62828;
 }
@@ -93,6 +98,243 @@ canvas {
 .btn-sm:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #111;
+}
+
+.btn-sm:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Modal Styles */
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.58);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+
+.modal-backdrop.hidden {
+  display: none;
+}
+
+.modal-box {
+  width: 680px;
+  max-width: 94vw;
+  max-height: 82vh;
+  background: #263238;
+  color: #fff;
+  border: 4px solid #111;
+  border-radius: 14px;
+  box-shadow: 0 8px 0 #111;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: #1c2529;
+  border-bottom: 3px solid #111;
+}
+
+.modal-title {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffd54f;
+  letter-spacing: 0.5px;
+}
+
+.modal-tabs {
+  display: flex;
+  background: #1c2529;
+  border-bottom: 3px solid #111;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px;
+  background: #37474f;
+  color: #cfd8dc;
+  border: none;
+  border-right: 2px solid #111;
+  font-weight: 800;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tab-btn:last-child {
+  border-right: none;
+}
+
+.tab-btn.active {
+  background: #ff9800;
+  color: #111;
+}
+
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hire-card {
+  background: #37474f;
+  border: 3px solid #111;
+  border-radius: 10px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.hire-card h3 {
+  font-size: 18px;
+  color: #ffd54f;
+}
+
+.hire-card p {
+  font-size: 13px;
+  color: #eceff1;
+  max-width: 480px;
+  line-height: 1.4;
+}
+
+.hire-action-btn {
+  background: #43a047;
+  color: #fff;
+  border: 3px solid #111;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #111;
+}
+
+.hire-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.helper-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.helper-item {
+  background: #37474f;
+  border: 3px solid #111;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.helper-item.selected {
+  border-color: #ffd54f;
+}
+
+.helper-summary {
+  padding: 10px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.helper-summary:hover {
+  background: #455a64;
+}
+
+.role-badge {
+  background: #263238;
+  border: 2px solid #111;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: #ffd54f;
+  font-size: 11px;
+}
+
+.helper-details {
+  padding: 12px 14px;
+  background: #2c393f;
+  border-top: 2px solid #111;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-section-title {
+  font-size: 11px;
+  font-weight: 900;
+  color: #b0bec5;
+  text-transform: uppercase;
+}
+
+.role-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.role-btn {
+  background: #37474f;
+  color: #fff;
+  border: 2px solid #111;
+  border-radius: 7px;
+  padding: 7px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+}
+
+.role-btn.active {
+  background: #ff9800;
+  color: #111;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.stat-btn {
+  background: #37474f;
+  color: #fff;
+  border: 2px solid #111;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 0 #111;
+}
+
+.stat-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stat-btn .cost {
+  color: #ffd54f;
+  font-size: 12px;
 }
 
 .hud-bottom {

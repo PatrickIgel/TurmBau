@@ -19,7 +19,7 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 3,
+      version: 4,
       money: 10,
       floor: 1,
       placedInFloor: 0,
@@ -30,17 +30,16 @@ Game.State = {
       tower: { grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(false) },
       grid: this.createInitialGrid(),
       player: { wx: 165, wy: 285, dir: 1, carry: 0, carryType: null, rolling: false },
+      helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
+      nextHelperId: 1,
       workers: [],
       popups: [],
       particles: [],
       upgrades: {
-        speed:    { name: 'IGEL-TEMPO',   lvl: 1, cost: 6,  mult: 1.5 },
-        carry:    { name: 'STACHELN',     lvl: 1, cost: 10, mult: 1.8 },
-        mining:   { name: 'WERKZEUG',     lvl: 1, cost: 8,  mult: 1.5 },
-        miners:   { name: 'STEINBRECHER', lvl: 0, cost: 15, mult: 1.7 },
-        masons:   { name: 'STEINMETZ',    lvl: 0, cost: 18, mult: 1.7 },
-        carriers: { name: 'TRAEGER',      lvl: 0, cost: 20, mult: 1.7 },
-        crane:    { name: 'KRAN-BONUS',   lvl: 0, cost: 60, mult: 2.1 }
+        speed:  { name: 'IGEL-TEMPO', lvl: 1, cost: 6,  mult: 1.5 },
+        carry:  { name: 'STACHELN',   lvl: 1, cost: 10, mult: 1.8 },
+        mining: { name: 'WERKZEUG',   lvl: 1, cost: 8,  mult: 1.5 },
+        crane:  { name: 'KRAN-BONUS', lvl: 0, cost: 60, mult: 2.1 }
       }
     };
   },

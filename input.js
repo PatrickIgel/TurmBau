@@ -20,6 +20,9 @@ Game.Input = {
         e.preventDefault();
         this.triggerAction();
       }
+      if (e.key === 'Escape') {
+        Game.HUD.closeHelperModal();
+      }
     });
 
     window.addEventListener('keyup', e => {
@@ -46,6 +49,11 @@ Game.Input = {
     document.getElementById('toolMove').onclick = () => Game.World.setTool('MOVE');
     document.getElementById('toolPath').onclick = () => Game.World.setTool('PATH');
     document.getElementById('toolErase').onclick = () => Game.World.setTool('ERASE');
+
+    document.getElementById('helperShopBtn').onclick = () => Game.HUD.openHelperModal();
+    document.getElementById('closeHelperModal').onclick = () => Game.HUD.closeHelperModal();
+    document.getElementById('tabHireBtn').onclick = () => Game.HUD.setHelperTab('HIRE');
+    document.getElementById('tabManageBtn').onclick = () => Game.HUD.setHelperTab('MANAGE');
 
     document.getElementById('soundBtn').onclick = () => {
       Game.Audio.toggle();

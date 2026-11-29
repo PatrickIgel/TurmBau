@@ -44,28 +44,106 @@ Game.Economy = {
     u.lvl++;
     u.cost = Math.round(u.cost * u.mult);
 
-    if (key === 'miners') {
-      s.workers.push({ role: 'MINER', wx: 76 + Math.random() * 14, wy: 30 + Math.random() * 490, prog: 0 });
-    }
-    if (key === 'masons') {
-      s.workers.push({ role: 'MASON', wx: 446 + Math.random() * 14, wy: 235 + Math.random() * 80, prog: 0 });
-    }
-    if (key === 'carriers') {
-      s.workers.push({
-        role: 'CARRIER',
-        wx: 165,
-        wy: 285,
-        carry: 0,
-        carryType: null,
-        task: 'IDLE',
-        route: [],
-        step: 0,
-        rolling: false
-      });
-    }
-
     Game.Audio.beep(600, 0.08);
     Game.HUD.renderUpgrades();
+    Game.Storage.save();
+    return true;
+  },
+
+  hireHelper() {
+    const s = Game.State.data;
+    if (s.money < s.helperHireCost) return false;
+
+    s.money -= s.helperHireCost;
+    s.helperHireCost = Math.round(s.helperHireCost * Game.Config.HELPER_HIRE_MULT);
+
+    const id = s.nextHelperId++;
+    const helper = {
+      id,
+      name: 'Helfer #' + id,
+      role: 'MINER',
+      wx: 76 + Math.random() * 14,
+      wy: 40 + Math.random() * 470,
+      prog: 0,
+      carry: 0,
+      carryType: null,
+      task: 'IDLE',
+      route: [],
+      step: 0,
+      rolling: false,
+      stats: {
+        speed: { lvl: 1, cost: 8,  mult: 1.55 },
+        carry: { lvl: 1, cost: 12, mult: 1.75 },
+        mine:  { lvl: 1, cost: 10, mult: 1.6 },
+        mason: { lvl: 1, cost: 10, mult: 1.6 }
+      }
+    };
+
+    s.workers.push(helper);
+    Game.Audio.beep(640, 0.09);
+    Game.HUD.selectedHelperId = id;
+    Game.HUD.renderHelperModal();
+    Game.Storage.save();
+    return true;
+  },
+
+  setHelperRole(helperId, newRole) {
+    const s = Game.State.data;
+    const w = s.workers.find(item => item.id === helperId);
+    if (!w || w.role === newRole) return false;
+
+    // Vorhandene getragene Steine sicher ins jeweilige Lager zuruecklegen
+    if (w.carry > 0) {
+      if (w.carryType === 'RAW') {
+        s.quarry.rawStored = Math.min(s.quarry.max, s.quarry.rawStored + w.carry);
+      } else if (w.carryType === 'CUT') {
+        s.mason.cutStored = Math.min(s.mason.max, s.mason.cutStored + w.carry);
+      }
+      w.carry = 0;
+      w.carryType = null;
+    }
+
+    w.role = newRole;
+    w.prog = 0;
+    w.task = 'IDLE';
+    w.route = [];
+    w.step = 0;
+    w.rolling = false;
+
+    if (newRole === 'MINER') {
+      w.wx = 76 + Math.random() * 14;
+      w.wy = 40 + Math.random() * 470;
+    } else if (newRole === 'MASON') {
+      w.wx = 446 + Math.random() * 14;
+      w.wy = 235 + Math.random() * 80;
+    } else if (newRole === 'CARRIER_MASON') {
+      w.wx = 165;
+      w.wy = 285;
+    } else if (newRole === 'CARRIER_TOWER') {
+      w.wx = 495;
+      w.wy = 285;
+    }
+
+    Game.Audio.beep(480, 0.06);
+    Game.HUD.renderHelperModal();
+    Game.Storage.save();
+    return true;
+  },
+
+  upgradeHelperStat(helperId, statKey) {
+    const s = Game.State.data;
+    const w = s.workers.find(item => item.id === helperId);
+    if (!w || !w.stats[statKey]) return false;
+
+    const st = w.stats[statKey];
+    if (s.money < st.cost) return false;
+
+    s.money -= st.cost;
+    st.lvl++;
+    st.cost = Math.round(st.cost * st.mult);
+
+    Game.Audio.beep(600, 0.08);
+    Game.HUD.renderHelperModal();
     Game.Storage.save();
     return true;
   }
