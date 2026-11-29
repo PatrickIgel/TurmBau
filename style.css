@@ -745,6 +745,10 @@ canvas {
   background: #8e24aa;
 }
 
+.hotbar-icon.scaffold {
+  background: linear-gradient(180deg, #ffe082 0 4px, #8d6e63 4px 100%);
+}
+
 .hotbar-label {
   font-size: 9px;
   font-weight: 800;

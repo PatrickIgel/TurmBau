@@ -12,7 +12,7 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v11',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v12',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
@@ -174,6 +174,15 @@ Game.Config = {
       desc: 'Transportiert Materialien zwischen Kisten, Stationen und Baugruppe (Taste R zum Drehen).',
       baseCost: 8,
       mult: 1.1,
+      comingSoon: false
+    },
+    SCAFFOLD: {
+      id: 'SCAFFOLD',
+      name: 'Baugerüst (2×1)',
+      shortName: 'GERÜST',
+      desc: '2×1 Gerüst-Stufe neben dem Turm. Muss Ebene für Ebene aufeinander gestapelt werden, um höher zu gelangen (nicht verbesserbar).',
+      baseCost: 15,
+      mult: 1.35,
       comingSoon: false
     },
     MASON: {

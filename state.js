@@ -33,7 +33,7 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 11,
+      version: 12,
       money: 25,
       floor: 1,
       placedInFloor: 0,
@@ -70,6 +70,7 @@ Game.State = {
         PATH: Game.Config.BUILD_ITEMS.PATH.baseCost,
         CRATE: Game.Config.BUILD_ITEMS.CRATE.baseCost,
         CONVEYOR: Game.Config.BUILD_ITEMS.CONVEYOR.baseCost,
+        SCAFFOLD: Game.Config.BUILD_ITEMS.SCAFFOLD.baseCost,
         MASON: Game.Config.BUILD_ITEMS.MASON.baseCost,
         CRUSHER: Game.Config.BUILD_ITEMS.CRUSHER.baseCost,
         REFINER: Game.Config.BUILD_ITEMS.REFINER.baseCost
@@ -78,6 +79,7 @@ Game.State = {
         PATH: 0,
         CRATE: 0,
         CONVEYOR: 0,
+        SCAFFOLD: 0,
         MASON: 0,
         CRUSHER: 0,
         REFINER: 0
@@ -86,6 +88,7 @@ Game.State = {
         PATH: [],
         CRATE: [],
         CONVEYOR: [],
+        SCAFFOLD: [],
         MASON: [],
         CRUSHER: [],
         REFINER: []
@@ -95,7 +98,10 @@ Game.State = {
       tower: {
         grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(null),
         staged: [],
-        maxStaged: 25
+        maxStaged: 25,
+        scaffoldLevel: 0,
+        scaffoldC: null,
+        scaffoldR: null
       },
       grid: this.createInitialGrid(),
       player: { wx: 165, wy: 285, dir: 1, carryItems: [] },

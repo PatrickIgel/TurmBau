@@ -664,6 +664,10 @@ Game.Entities = {
           }
         }
       } else if (w.role === 'BUILDER') {
+        if (!Game.World.hasRequiredScaffoldForCurrentFloor()) {
+          w.task = 'IDLE';
+          continue;
+        }
         if (!w.task || w.task === 'IDLE') {
           if (w.carryItems.length > 0) {
             const nextIdx = t.grid.findIndex(v => !v);

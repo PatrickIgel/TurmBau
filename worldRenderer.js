@@ -141,11 +141,43 @@ Game.WorldRenderer = {
       }
     }
 
+    // 4b. Gestapeltes 2x1 Baugeruest neben dem Turm zeichnen
+    const scaffoldLvl = (s.tower && s.tower.scaffoldLevel) || 0;
+    if (scaffoldLvl > 0 && typeof s.tower.scaffoldC === 'number' && typeof s.tower.scaffoldR === 'number') {
+      const swx = GX + s.tower.scaffoldC * TILE;
+      const swy = GY + s.tower.scaffoldR * TILE;
+      const sw = 2 * TILE;
+      const sd = TILE;
+      const levelH = TOWER.BH;
+
+      for (let lvl = 0; lvl < scaffoldLvl; lvl++) {
+        const z0 = lvl * levelH;
+        // Vier Eckpfosten des 2x1 Geruests
+        drawBox(ctx, swx + 1, swy + 1, z0, 4, 4, levelH, '#5d4037', '#8d6e63');
+        drawBox(ctx, swx + sw - 5, swy + 1, z0, 4, 4, levelH, '#5d4037', '#8d6e63');
+        drawBox(ctx, swx + 1, swy + sd - 5, z0, 4, 4, levelH, '#5d4037', '#8d6e63');
+        drawBox(ctx, swx + sw - 5, swy + sd - 5, z0, 4, 4, levelH, '#5d4037', '#8d6e63');
+        // Laufbohlen / Plattform oben auf jeder Geruest-Ebene
+        drawBox(ctx, swx, swy, z0 + levelH - 3, sw, sd, 3, '#a1887f', '#ffe082');
+      }
+
+      const scLabel = toScreen(swx + 2, swy - 3, scaffoldLvl * levelH + 4);
+      ctx.font = 'bold 10px sans-serif';
+      ctx.fillStyle = '#111';
+      ctx.fillText(`GERÜST ST.${scaffoldLvl}`, scLabel.x + 1, scLabel.y + 1);
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(`GERÜST ST.${scaffoldLvl}`, scLabel.x, scLabel.y);
+    }
+
     // Bau-Vorschau auf dem Raster
     const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
     if (preview) {
-      const px = OX + GX + preview.c * TILE;
-      const py = OY + (GY + preview.r * TILE) * YSCALE;
+      const zOffset = (preview.key === 'SCAFFOLD' && preview.stackLevel > 1)
+        ? (preview.stackLevel - 1) * TOWER.BH
+        : 0;
+      const topLeft = toScreen(GX + preview.c * TILE, GY + preview.r * TILE, zOffset);
+      const px = topLeft.x;
+      const py = topLeft.y;
       const pw = preview.w * TILE;
       const ph = preview.h * TILE * YSCALE;
       ctx.fillStyle = preview.valid ? 'rgba(255, 213, 79, 0.35)' : 'rgba(229, 57, 53, 0.35)';
@@ -334,6 +366,7 @@ Game.WorldRenderer = {
     }
 
     const baseZ = 6 + prevFloors * bh;
+    const hasScaffold = Game.World.hasRequiredScaffoldForCurrentFloor();
     const targetSlot = Game.World.getTargetTowerSlot(s.player.wx, s.player.wy);
     const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
 
@@ -348,11 +381,11 @@ Game.WorldRenderer = {
           drawBox(ctx, bx, by, baseZ, bs, bs, bh, bDef.front, bDef.top);
         } else {
           const sp = toScreen(bx, by, baseZ);
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.strokeStyle = hasScaffold ? 'rgba(255, 255, 255, 0.35)' : 'rgba(229, 57, 53, 0.45)';
           ctx.lineWidth = 1;
           ctx.strokeRect(sp.x + 1, sp.y + 1, bs - 2, bs - 2);
 
-          if (targetSlot && targetSlot.idx === idx) {
+          if (hasScaffold && targetSlot && targetSlot.idx === idx) {
             ctx.fillStyle = hasBlock
               ? 'rgba(255, 213, 79, 0.42)'
               : 'rgba(255, 255, 255, 0.2)';
@@ -363,6 +396,24 @@ Game.WorldRenderer = {
           }
         }
       }
+    }
+
+    if (!hasScaffold) {
+      const reqLvl = Math.max(1, s.floor - 1);
+      const warnPos = toScreen(tx + 4 * bs, ty + 4 * bs, baseZ + 6);
+      ctx.save();
+      ctx.fillStyle = 'rgba(24, 32, 36, 0.88)';
+      ctx.strokeStyle = '#ff9800';
+      ctx.lineWidth = 2;
+      ctx.fillRect(warnPos.x - 94, warnPos.y - 20, 188, 38);
+      ctx.strokeRect(warnPos.x - 94, warnPos.y - 20, 188, 38);
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(`EBENE ${s.floor} GESPERRT`, warnPos.x, warnPos.y - 4);
+      ctx.fillStyle = '#eceff1';
+      ctx.fillText(`Gerüst Stufe ${reqLvl} (2×1) nötig`, warnPos.x, warnPos.y + 11);
+      ctx.restore();
     }
   }
 };

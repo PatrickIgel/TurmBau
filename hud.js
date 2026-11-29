@@ -497,6 +497,14 @@ Game.HUD = {
     const totalRefined = s.refinerStations.reduce((sum, st) => sum + st.refinedStored.length, 0);
     const totalRefinerMax = s.refinerStations.reduce((sum, st) => sum + st.max, 0);
 
+    const reqScaffold = Math.max(0, (s.floor || 1) - 1);
+    const curScaffold = (s.tower && s.tower.scaffoldLevel) || 0;
+    const scaffoldEl = document.getElementById('scaffoldTxt');
+    if (scaffoldEl) {
+      scaffoldEl.textContent = reqScaffold === 0 ? `St. ${curScaffold}` : `${curScaffold}/${reqScaffold}`;
+      scaffoldEl.style.color = curScaffold < reqScaffold ? '#ff8a65' : '#a5d6a7';
+    }
+
     document.getElementById('moneyTxt').textContent = s.money.toLocaleString('de-DE') + ' EUR';
     document.getElementById('floorTxt').textContent = `${s.floor}`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;

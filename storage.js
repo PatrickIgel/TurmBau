@@ -50,7 +50,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || ![8, 9, 10, 11].includes(saved.version)) return false;
+      if (!saved || ![8, 9, 10, 11, 12].includes(saved.version)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -129,6 +129,9 @@ Game.Storage = {
           s.tower.staged = saved.tower.staged;
         }
         s.tower.maxStaged = Number(saved.tower.maxStaged) || 25;
+        s.tower.scaffoldLevel = Math.max(0, Number(saved.tower.scaffoldLevel) || 0);
+        s.tower.scaffoldC = typeof saved.tower.scaffoldC === 'number' ? saved.tower.scaffoldC : null;
+        s.tower.scaffoldR = typeof saved.tower.scaffoldR === 'number' ? saved.tower.scaffoldR : null;
       }
       if (Array.isArray(saved.grid) && saved.grid.length === Game.Config.ROWS && saved.grid[0].length === Game.Config.COLS) {
         s.grid = saved.grid;

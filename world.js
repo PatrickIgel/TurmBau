@@ -182,10 +182,24 @@ Game.World = {
     return key;
   },
 
+  isScaffoldCell(r, c) {
+    const t = Game.State.data.tower;
+    if (!t || (t.scaffoldLevel || 0) <= 0) return false;
+    if (typeof t.scaffoldC !== 'number' || typeof t.scaffoldR !== 'number') return false;
+    return r === t.scaffoldR && (c === t.scaffoldC || c === t.scaffoldC + 1);
+  },
+
+  hasRequiredScaffoldForCurrentFloor() {
+    const s = Game.State.data;
+    const required = Math.max(0, (s.floor || 1) - 1);
+    return ((s.tower && s.tower.scaffoldLevel) || 0) >= required;
+  },
+
   isCellOccupiedByStructure(r, c) {
     if (Game.Pathfinding.isStationCell(r, c)) return true;
     if (this.getCrateAtCell(r, c)) return true;
     if (this.getConveyorAtCell(r, c)) return true;
+    if (this.isScaffoldCell(r, c)) return true;
     return false;
   },
 
@@ -213,6 +227,29 @@ Game.World = {
     if (key === 'CONVEYOR') {
       const valid = !this.isCellOccupiedByStructure(r, c) && !Game.Pathfinding.isMineZoneCell(r, c);
       return { key: 'CONVEYOR', c, r, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
+    }
+
+    if (key === 'SCAFFOLD') {
+      const t = Game.State.data.tower;
+      const lvl = (t && t.scaffoldLevel) || 0;
+      const maxAllowedLevel = Game.State.data.floor || 1;
+      if (lvl === 0) {
+        // Basis-Geruest (2x1): Muss direkt an der rechten Seite neben dem Turm (Spalten 20-21, Reihen 6-15) stehen
+        const sc = COLS - 2; // 20 (belegt Spalten 20 und 21 -> 2x1)
+        const sr = Math.max(6, Math.min(15, r));
+        const valid = lvl < maxAllowedLevel
+          && !this.isCellOccupiedByStructure(sr, sc)
+          && !this.isCellOccupiedByStructure(sr, sc + 1)
+          && !Game.Pathfinding.isMineZoneCell(sr, sc)
+          && !Game.Pathfinding.isMineZoneCell(sr, sc + 1);
+        return { key: 'SCAFFOLD', c: sc, r: sr, w: 2, h: 1, stackLevel: 1, valid };
+      } else {
+        // Jedes weitere Geruest (2x1) muss exakt auf das vorherige Geruest gestapelt werden
+        const sc = t.scaffoldC;
+        const sr = t.scaffoldR;
+        const valid = lvl < maxAllowedLevel;
+        return { key: 'SCAFFOLD', c: sc, r: sr, w: 2, h: 1, stackLevel: lvl + 1, valid };
+      }
     }
 
     if (key === 'MASON' || key === 'CRUSHER' || key === 'REFINER') {
@@ -307,6 +344,33 @@ Game.World = {
       s.inventory.CONVEYOR--;
       this.syncHotbarSlots();
       Game.Audio.beep(440, 0.06);
+      Game.HUD.renderHotbar();
+      Game.Storage.save();
+      return true;
+    }
+
+    if (key === 'SCAFFOLD') {
+      const t = s.tower;
+      const currentLvl = t.scaffoldLevel || 0;
+      if (currentLvl === 0) {
+        t.scaffoldC = preview.c;
+        t.scaffoldR = preview.r;
+        for (let cc = preview.c; cc < preview.c + 2; cc++) {
+          s.grid[preview.r][cc] = Game.Config.TILES.GRASS;
+          if (s.pathCosts) delete s.pathCosts[`${preview.r},${cc}`];
+        }
+      }
+      t.scaffoldLevel = currentLvl + 1;
+      s.inventory.SCAFFOLD--;
+      this.syncHotbarSlots();
+
+      const { GX, GY, TILE } = Game.Config;
+      const wx = GX + (t.scaffoldC + 1) * TILE;
+      const wy = GY + (t.scaffoldR + 0.5) * TILE;
+      Game.Entities.spawnDust(wx, wy, 10 + t.scaffoldLevel * 12, '#ffb74d');
+      s.popups.push({ wx, wy, wz: 24 + t.scaffoldLevel * 12, text: `GERÜST STUFE ${t.scaffoldLevel}`, life: 1.0 });
+
+      Game.Audio.beep(460, 0.08, 'triangle');
       Game.HUD.renderHotbar();
       Game.Storage.save();
       return true;
@@ -726,6 +790,7 @@ Game.World = {
   },
 
   getTargetTowerSlot(wx, wy) {
+    if (!this.hasRequiredScaffoldForCurrentFloor()) return null;
     const { TX, TY, BS } = Game.Config.TOWER;
     const grid = Game.State.data.tower.grid;
     const gx = Math.floor((wx - TX) / BS);
@@ -756,7 +821,8 @@ Game.World = {
 
   isBlocked(wx, wy) {
     const inMain = wx >= 85 && wx <= 805 && wy >= 38 && wy <= 545;
-    const inTower = this.isInsideTowerArea(wx, wy);
+    const canClimbTower = this.hasRequiredScaffoldForCurrentFloor();
+    const inTower = canClimbTower && this.isInsideTowerArea(wx, wy);
     if (!inMain && !inTower) return true;
 
     const s = Game.State.data;
