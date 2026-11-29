@@ -9,10 +9,7 @@ Game.State = {
     for (let r = 0; r < ROWS; r++) {
       grid[r] = [];
       for (let c = 0; c < COLS; c++) {
-        let t = (r === 4 && c < 3) ? TILES.PATH : TILES.GRASS;
-        if ((c === 4 && r >= 1 && r <= 3) || (c === 8 && r >= 4 && r <= 6)) t = TILES.ROCK;
-        if ((c === 6 && r >= 0 && r <= 1) || (c === 6 && r >= 6 && r <= 7)) t = TILES.WATER;
-        grid[r][c] = t;
+        grid[r][c] = (r === 4 && c < 3) ? TILES.PATH : TILES.GRASS;
       }
     }
     return grid;

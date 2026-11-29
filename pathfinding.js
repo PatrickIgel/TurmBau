@@ -2,7 +2,7 @@ window.Game = window.Game || {};
 
 Game.Pathfinding = {
   findRoute() {
-    const { ROWS, COLS, GX, GY, TILE, TILES } = Game.Config;
+    const { ROWS, COLS, GX, GY, TILE } = Game.Config;
     const grid = Game.State.data.grid;
     const q = [[4, 0, []]];
     const vis = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -22,11 +22,8 @@ Game.Pathfinding = {
         const nr = r + dr;
         const nc = c + dc;
         if (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS && !vis[nr][nc]) {
-          const cell = grid[nr][nc];
-          if (cell !== TILES.ROCK && cell !== TILES.WATER) {
-            vis[nr][nc] = true;
-            q.push([nr, nc, nextPath]);
-          }
+          vis[nr][nc] = true;
+          q.push([nr, nc, nextPath]);
         }
       }
     }

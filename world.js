@@ -7,15 +7,7 @@ Game.World = {
   },
 
   isBlocked(wx, wy) {
-    if (wx < 105 || wx > 890 || wy < 25 || wy > 435) return true;
-    const { GX, GY, TILE, COLS, ROWS, TILES } = Game.Config;
-    const c = Math.floor((wx - GX) / TILE);
-    const r = Math.floor((wy - GY) / TILE);
-    if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
-      const cell = Game.State.data.grid[r][c];
-      return cell === TILES.ROCK || cell === TILES.WATER;
-    }
-    return false;
+    return wx < 105 || wx > 890 || wy < 25 || wy > 435;
   },
 
   interactAt(wx, wy, isClick) {
@@ -31,7 +23,6 @@ Game.World = {
 
     const s = Game.State.data;
     const cur = s.grid[r][c];
-    if (cur === TILES.ROCK || cur === TILES.WATER) return;
 
     if (s.tool === 'PATH' && cur !== TILES.PATH && s.money >= PATH_COSTS.PATH) {
       s.money -= PATH_COSTS.PATH;

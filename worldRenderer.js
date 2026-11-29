@@ -7,15 +7,9 @@ Game.WorldRenderer = {
     const s = Game.State.data;
     const tier = Game.Economy.getTier();
 
-    // Himmel
-    const sky = ctx.createLinearGradient(0, 0, 0, 240);
-    sky.addColorStop(0, '#64b5f6');
-    sky.addColorStop(1, '#bbdefb');
-    ctx.fillStyle = sky;
+    // Gesamte Bildschirmflaeche mit gruenem Gras fuellen
+    ctx.fillStyle = '#7cb342';
     ctx.fillRect(0, 0, W, H);
-
-    // Bodenplatte (schraege Frontansicht ohne Seitenschraege)
-    drawBox(ctx, 0, 0, 0, 1160, 460, 34, '#5d4037', '#7cb342');
 
     // Steinbruch & Lager (Links)
     drawBox(ctx, 14, 18, 0, 72, 420, 74, '#546e7a', '#90a4ae');
@@ -26,7 +20,7 @@ Game.WorldRenderer = {
       drawBox(ctx, 102 + col * 28, 36 + row * 54, lvl * 14, 24, 24, 13, tier.front, tier.top);
     }
 
-    // Boden-Raster, Wege & Hindernisse (Mitte)
+    // Boden-Raster & Wege (Mitte)
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         const wx = GX + c * TILE;
@@ -42,18 +36,11 @@ Game.WorldRenderer = {
         } else if (cell === TILES.FAST_PATH) {
           ctx.fillStyle = '#ffd54f';
           ctx.fillRect(sx, sy, TILE, sh);
-        } else if (cell === TILES.WATER) {
-          ctx.fillStyle = '#29b6f6';
-          ctx.fillRect(sx, sy, TILE, sh);
         }
 
         ctx.strokeStyle = 'rgba(0,0,0,0.16)';
         ctx.lineWidth = 1;
         ctx.strokeRect(sx, sy, TILE, sh);
-
-        if (cell === TILES.ROCK) {
-          drawBox(ctx, wx + 6, wy + 6, 0, TILE - 12, TILE - 12, 24, '#455a64', '#90a4ae');
-        }
       }
     }
 
