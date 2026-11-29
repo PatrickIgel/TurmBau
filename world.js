@@ -7,19 +7,18 @@ Game.World = {
   },
 
   isBlocked(wx, wy) {
-    if (wx < 85 || wx > 975 || wy < -185 || wy > 640) return true;
-    // Steinmetz-Werkbank selbst ist festes Objekt
-    if (wx > 498 && wx < 546 && wy > 175 && wy < 285) return true;
+    if (wx < 85 || wx > 775 || wy < 5 || wy > 545) return true;
+    if (wx > 438 && wx < 468 && wy > 235 && wy < 315) return true;
     return false;
   },
 
   interactAt(wx, wy, isClick) {
     if (isClick) {
-      if (wx < 135 && wy > -180 && wy < 640) {
+      if (wx < 145 && wy > 0 && wy < 550) {
         Game.Entities.mineClick();
         return;
       }
-      if (wx >= 445 && wx <= 595 && wy >= 145 && wy <= 315) {
+      if (wx >= 410 && wx <= 495 && wy >= 220 && wy <= 330) {
         Game.Entities.cutClick();
         return;
       }

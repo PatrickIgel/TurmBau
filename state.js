@@ -29,7 +29,7 @@ Game.State = {
       mason: { rawInput: 1, cutStored: 1, max: 25, progress: 0 },
       tower: { grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(false) },
       grid: this.createInitialGrid(),
-      player: { wx: 155, wy: 245, dir: 1, carry: 0, carryType: null, rolling: false },
+      player: { wx: 165, wy: 285, dir: 1, carry: 0, carryType: null, rolling: false },
       workers: [],
       popups: [],
       particles: [],

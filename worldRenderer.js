@@ -11,16 +11,16 @@ Game.WorldRenderer = {
     ctx.fillStyle = '#7cb342';
     ctx.fillRect(0, 0, W, H);
 
-    // 1. Steinbruch & Rohstein-Lager (Links)
-    drawBox(ctx, 10, -175, 0, 58, 800, 74, '#455a64', '#78909c');
+    // 1. Steinbruch & quadratisches Rohstein-Lager (Links)
+    drawBox(ctx, 10, 10, 0, 58, 530, 50, '#455a64', '#78909c');
     for (let i = 0; i < s.quarry.rawStored; i++) {
       const col = i % 2;
       const row = Math.floor((i % 26) / 2);
       const lvl = Math.floor(i / 26);
-      drawBox(ctx, 78 + col * 24, -155 + row * 58, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
+      drawBox(ctx, 84 + col * 24, 24 + row * 38, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
     }
 
-    // 2. Erweitertes Boden-Raster & Wege
+    // 2. Quadratisches Boden-Raster & Wege
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < COLS; c++) {
         if (Game.Pathfinding.isMasonCell(r, c)) continue;
@@ -42,39 +42,37 @@ Game.WorldRenderer = {
       }
     }
 
-    // 3. Steinmetz-Station (Mitte des Spielfelds)
-    // Plattform
-    drawBox(ctx, 456, 152, 0, 132, 152, 10, '#5d4037', '#8d6e63');
-    // Werkbank / Amboss in der Mitte
-    drawBox(ctx, 504, 185, 10, 36, 86, 26, '#37474f', '#90a4ae');
+    // 3. Steinmetz-Station (Mitte des Spielfelds, 3x4 Felder = 75x100)
+    drawBox(ctx, 415, 225, 0, 75, 100, 8, '#5d4037', '#8d6e63');
+    drawBox(ctx, 443, 245, 8, 19, 60, 18, '#37474f', '#90a4ae');
 
-    // Rohstein-Eingangslager (Links auf der Steinmetz-Plattform)
+    // Rohstein-Eingangslager (quadratische 12x12 Bloecke)
     for (let i = 0; i < s.mason.rawInput; i++) {
       const col = i % 2;
       const row = Math.floor((i % 10) / 2);
       const lvl = Math.floor(i / 10);
-      drawBox(ctx, 462 + col * 18, 162 + row * 26, 10 + lvl * 11, 16, 16, 10, '#607d8b', '#b0bec5');
+      drawBox(ctx, 417 + col * 13, 232 + row * 17, 8 + lvl * 9, 11, 11, 8, '#607d8b', '#b0bec5');
     }
 
-    // Fertige Bausteine Ausgangslager (Rechts auf der Steinmetz-Plattform)
+    // Fertige Bausteine Ausgangslager (quadratische 12x12 Bloecke)
     for (let i = 0; i < s.mason.cutStored; i++) {
       const col = i % 2;
       const row = Math.floor((i % 10) / 2);
       const lvl = Math.floor(i / 10);
-      drawBox(ctx, 546 + col * 18, 162 + row * 26, 10 + lvl * 11, 16, 16, 10, tier.front, tier.top);
+      drawBox(ctx, 464 + col * 13, 232 + row * 17, 8 + lvl * 9, 11, 11, 8, tier.front, tier.top);
     }
 
     // Fortschrittsbalken ueber dem Steinmetz
     if (s.mason.progress > 0) {
-      const barPos = toScreen(498, 180, 52);
+      const barPos = toScreen(428, 225, 36);
       ctx.fillStyle = '#111';
       ctx.fillRect(barPos.x, barPos.y, 48, 7);
       ctx.fillStyle = '#ffd54f';
       ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.mason.progress), 5);
     }
 
-    // 4. 8x8 Turm (Rechts)
-    const tx = 990, ty = 110, bs = 26, bh = 13;
+    // 4. Quadratischer 8x8 Turm (Rechts)
+    const tx = 810, ty = 175, bs = 26, bh = 13;
     const prevFloors = Math.min(6, s.floor - 1);
     drawBox(ctx, tx - 8, ty - 8, 0, 8 * bs + 16, 8 * bs + 16, 6, '#3e2723', '#795548');
 

@@ -6,7 +6,7 @@ Game.Entities = {
     const q = s.quarry;
     if (q.rawStored >= q.max) return;
     q.progress += 0.35 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(75, 160 + Math.random() * 180, 20, '#90a4ae');
+    this.spawnDust(75, 180 + Math.random() * 180, 20, '#90a4ae');
     Game.Audio.beep(200, 0.04, 'square');
     if (q.progress >= 1) {
       q.progress = 0;
@@ -19,7 +19,7 @@ Game.Entities = {
     const m = s.mason;
     if (m.rawInput <= 0 || m.cutStored >= m.max) return;
     m.progress += 0.4 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(522, 195 + Math.random() * 70, 32, Game.Economy.getTier().top);
+    this.spawnDust(452, 245 + Math.random() * 60, 28, Game.Economy.getTier().top);
     Game.Audio.beep(340, 0.04, 'triangle');
     if (m.progress >= 1) {
       m.progress = 0;
@@ -73,7 +73,7 @@ Game.Entities = {
     if (p.carry === 0) p.carryType = null;
 
     // 1. Steinbruch: Rohsteine schlagen und Rohsteine aufladen
-    if (p.wx < 142) {
+    if (p.wx < 155) {
       if (q.rawStored < q.max) {
         q.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
         if (q.progress >= 1) {
@@ -92,7 +92,7 @@ Game.Entities = {
     }
 
     // 2. Steinmetz-Station: Rohsteine abladen, behauen und fertige Bausteine aufladen
-    if (p.wx >= 445 && p.wx <= 595 && p.wy >= 145 && p.wy <= 315) {
+    if (p.wx >= 405 && p.wx <= 500 && p.wy >= 215 && p.wy <= 335) {
       if (p.carry > 0 && p.carryType === 'RAW') {
         while (p.carry > 0 && m.rawInput < m.max) {
           p.carry--;
@@ -108,12 +108,12 @@ Game.Entities = {
           m.progress = 0;
           m.rawInput--;
           m.cutStored++;
-          this.spawnDust(522, p.wy, 28, Game.Economy.getTier().top);
+          this.spawnDust(452, p.wy, 24, Game.Economy.getTier().top);
           Game.Audio.beep(360, 0.04, 'triangle');
         }
       }
 
-      if (p.wx >= 530 && (p.carryType === null || p.carryType === 'CUT')) {
+      if (p.wx >= 460 && (p.carryType === null || p.carryType === 'CUT')) {
         while (p.carry < maxCarry && m.cutStored > 0) {
           m.cutStored--;
           p.carry++;
@@ -123,7 +123,7 @@ Game.Entities = {
     }
 
     // 3. Turm: Fertige Bausteine einbauen
-    if (p.wx > 955 && p.carry > 0 && p.carryType === 'CUT') {
+    if (p.wx > 745 && p.carry > 0 && p.carryType === 'CUT') {
       Game.Economy.placeBlocks(p.carry, p.wx, p.wy);
       p.carry = 0;
       p.carryType = null;
@@ -152,13 +152,12 @@ Game.Entities = {
             w.prog = 0;
             m.rawInput--;
             m.cutStored++;
-            this.spawnDust(522, w.wy, 28, Game.Economy.getTier().top);
+            this.spawnDust(452, w.wy, 24, Game.Economy.getTier().top);
           }
         }
       } else {
-        // CARRIER: Transportiert Rohsteine (Bruch -> Metz) und Bausteine (Metz -> Turm)
         if (!w.task || w.task === 'IDLE') {
-          if (w.wx < 450) {
+          if (w.wx < 415) {
             if (q.rawStored > 0 && m.rawInput < m.max) {
               const take = Math.min(maxCarry, q.rawStored, m.max - m.rawInput);
               q.rawStored -= take;
@@ -209,12 +208,12 @@ Game.Entities = {
                 m.rawInput = Math.min(m.max, m.rawInput + w.carry);
                 w.carry = 0;
                 w.carryType = null;
-                w.wx = 595;
-                w.wy = 245;
+                w.wx = 495;
+                w.wy = 285;
                 w.task = 'IDLE';
               } else if (w.task === 'GO_MASON_PICKUP') {
-                w.wx = 595;
-                w.wy = 245;
+                w.wx = 495;
+                w.wy = 285;
                 w.task = 'IDLE';
               } else if (w.task === 'CUT_TO_TOWER') {
                 Game.Economy.placeBlocks(w.carry, w.wx, w.wy);
@@ -228,8 +227,8 @@ Game.Entities = {
                 w.rolling = false;
                 w.task = 'IDLE';
               } else if (w.task === 'RETURN_QUARRY') {
-                w.wx = 155;
-                w.wy = 245;
+                w.wx = 165;
+                w.wy = 285;
                 w.rolling = false;
                 w.task = 'IDLE';
               }

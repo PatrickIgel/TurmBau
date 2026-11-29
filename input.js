@@ -6,7 +6,7 @@ Game.Input = {
 
   triggerAction() {
     const p = Game.State.data.player;
-    if (p.wx >= 445 && p.wx <= 595 && p.wy >= 145 && p.wy <= 315) {
+    if (p.wx >= 405 && p.wx <= 500 && p.wy >= 215 && p.wy <= 335) {
       Game.Entities.cutClick();
     } else {
       Game.Entities.mineClick();

@@ -45,16 +45,16 @@ Game.Economy = {
     u.cost = Math.round(u.cost * u.mult);
 
     if (key === 'miners') {
-      s.workers.push({ role: 'MINER', wx: 76 + Math.random() * 14, wy: -120 + Math.random() * 680, prog: 0 });
+      s.workers.push({ role: 'MINER', wx: 76 + Math.random() * 14, wy: 30 + Math.random() * 490, prog: 0 });
     }
     if (key === 'masons') {
-      s.workers.push({ role: 'MASON', wx: 515 + Math.random() * 14, wy: 175 + Math.random() * 110, prog: 0 });
+      s.workers.push({ role: 'MASON', wx: 446 + Math.random() * 14, wy: 235 + Math.random() * 80, prog: 0 });
     }
     if (key === 'carriers') {
       s.workers.push({
         role: 'CARRIER',
-        wx: 155,
-        wy: 245,
+        wx: 165,
+        wy: 285,
         carry: 0,
         carryType: null,
         task: 'IDLE',
