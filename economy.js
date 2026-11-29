@@ -54,6 +54,34 @@ Game.Economy = {
     return true;
   },
 
+  buyBuildItem(itemKey) {
+    const s = Game.State.data;
+    const def = Game.Config.BUILD_ITEMS[itemKey];
+    if (!def || def.comingSoon) return false;
+
+    const cost = s.buildShopCosts[itemKey];
+    if (s.money < cost) return false;
+
+    s.money -= cost;
+    s.inventory[itemKey] = (s.inventory[itemKey] || 0) + 1;
+    if (def.mult > 1) {
+      s.buildShopCosts[itemKey] = Math.round(cost * def.mult);
+    }
+
+    // Automatisch den Slot mit dem gekauften Gegenstand auswaehlen
+    const keys = Object.keys(s.inventory);
+    const slotIdx = keys.indexOf(itemKey);
+    if (slotIdx !== -1) {
+      s.selectedHotbarSlot = slotIdx;
+    }
+
+    Game.Audio.beep(620, 0.08);
+    Game.HUD.renderHotbar();
+    Game.HUD.renderBuildModal();
+    Game.Storage.save();
+    return true;
+  },
+
   hireHelper() {
     const s = Game.State.data;
     if (s.money < s.helperHireCost) return false;
@@ -73,6 +101,7 @@ Game.Economy = {
       carryType: null,
       task: 'IDLE',
       targetIdx: -1,
+      targetStationId: null,
       route: [],
       step: 0,
       rolling: false,
@@ -104,8 +133,8 @@ Game.Economy = {
       } else if (w.carryType === 'CUT') {
         if (w.role === 'BUILDER') {
           s.tower.staged = Math.min(s.tower.maxStaged, s.tower.staged + w.carry);
-        } else {
-          s.mason.cutStored = Math.min(s.mason.max, s.mason.cutStored + w.carry);
+        } else if (s.masonStations[0]) {
+          s.masonStations[0].cutStored = Math.min(s.masonStations[0].max, s.masonStations[0].cutStored + w.carry);
         }
       }
       w.carry = 0;
@@ -116,6 +145,7 @@ Game.Economy = {
     w.prog = 0;
     w.task = 'IDLE';
     w.targetIdx = -1;
+    w.targetStationId = null;
     w.route = [];
     w.step = 0;
     w.rolling = false;
@@ -124,14 +154,18 @@ Game.Economy = {
       w.wx = 76 + Math.random() * 14;
       w.wy = 40 + Math.random() * 470;
     } else if (newRole === 'MASON') {
-      w.wx = 446 + Math.random() * 14;
-      w.wy = 235 + Math.random() * 80;
+      const st = s.masonStations[0];
+      const b = Game.World.getStationBounds(st);
+      w.wx = b.cx + (Math.random() - 0.5) * 14;
+      w.wy = b.cy + (Math.random() - 0.5) * 36;
     } else if (newRole === 'CARRIER_MASON') {
       w.wx = 165;
       w.wy = 285;
     } else if (newRole === 'CARRIER_TOWER') {
-      w.wx = 495;
-      w.wy = 285;
+      const st = s.masonStations[0];
+      const b = Game.World.getStationBounds(st);
+      w.wx = b.x2 + 12;
+      w.wy = b.cy;
     } else if (newRole === 'BUILDER') {
       w.wx = 780;
       w.wy = 280;

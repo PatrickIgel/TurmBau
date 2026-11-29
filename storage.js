@@ -13,7 +13,11 @@ Game.Storage = {
         placedInFloor: s.placedInFloor,
         sound: s.sound,
         quarry: s.quarry,
-        mason: s.mason,
+        masonStations: s.masonStations,
+        nextStationId: s.nextStationId,
+        buildShopCosts: s.buildShopCosts,
+        inventory: s.inventory,
+        selectedHotbarSlot: s.selectedHotbarSlot,
         tower: s.tower,
         grid: s.grid,
         player: s.player,
@@ -35,7 +39,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || saved.version !== 4) return false;
+      if (!saved || saved.version !== 5) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -44,8 +48,16 @@ Game.Storage = {
       s.sound = saved.sound !== undefined ? Boolean(saved.sound) : true;
       s.helperHireCost = Number(saved.helperHireCost) || Game.Config.HELPER_HIRE_BASE_COST;
       s.nextHelperId = Number(saved.nextHelperId) || 1;
+      s.nextStationId = Number(saved.nextStationId) || 2;
+      s.selectedHotbarSlot = Number(saved.selectedHotbarSlot) || 0;
+
       if (saved.quarry) Object.assign(s.quarry, saved.quarry);
-      if (saved.mason) Object.assign(s.mason, saved.mason);
+      if (Array.isArray(saved.masonStations) && saved.masonStations.length > 0) {
+        s.masonStations = saved.masonStations;
+      }
+      if (saved.buildShopCosts) Object.assign(s.buildShopCosts, saved.buildShopCosts);
+      if (saved.inventory) Object.assign(s.inventory, saved.inventory);
+
       if (saved.tower) {
         if (Array.isArray(saved.tower.grid) && saved.tower.grid.length === 64) {
           s.tower.grid = saved.tower.grid;
@@ -87,8 +99,10 @@ Game.Storage = {
     } catch (err) {}
     Game.State.reset();
     Game.HUD.renderUpgrades();
+    Game.HUD.renderHotbar();
     Game.HUD.syncButtons();
     Game.HUD.renderHelperModal();
+    Game.HUD.renderBuildModal();
   },
 
   update(dt) {

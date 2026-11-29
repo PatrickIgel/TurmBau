@@ -14,36 +14,46 @@ Game.Entities = {
     }
   },
 
-  cutClick() {
+  cutClick(station) {
     const s = Game.State.data;
-    const m = s.mason;
-    if (m.rawInput <= 0 || m.cutStored >= m.max) return;
-    m.progress += 0.4 + s.upgrades.mining.lvl * 0.08;
-    this.spawnDust(452, 245 + Math.random() * 60, 28, Game.Economy.getTier().top);
+    const st = station || Game.World.getStationAt(s.player.wx, s.player.wy, 16) || s.masonStations[0];
+    if (!st || st.rawInput <= 0 || st.cutStored >= st.max) return;
+
+    const b = Game.World.getStationBounds(st);
+    st.progress += 0.4 + s.upgrades.mining.lvl * 0.08;
+    this.spawnDust(b.cx, b.cy + (Math.random() - 0.5) * 40, 28, Game.Economy.getTier().top);
     Game.Audio.beep(340, 0.04, 'triangle');
-    if (m.progress >= 1) {
-      m.progress = 0;
-      m.rawInput--;
-      m.cutStored++;
+    if (st.progress >= 1) {
+      st.progress = 0;
+      st.rawInput--;
+      st.cutStored++;
     }
   },
 
   placeClick() {
     const s = Game.State.data;
     const p = s.player;
-    if (p.carry <= 0 || p.carryType !== 'CUT') return false;
 
-    const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
-    if (!slot) return false;
+    // 1. Wenn der Spieler in der Baugruppe steht und einen fertigen Stein traegt -> Stein platzieren
+    if (p.carry > 0 && p.carryType === 'CUT') {
+      const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
+      if (slot) {
+        const { TX, TY, BS } = Game.Config.TOWER;
+        const wx = TX + slot.gx * BS + BS / 2;
+        const wy = TY + slot.gz * BS + BS / 2;
+        if (Game.Economy.placeBlockAt(slot.idx, wx, wy)) {
+          p.carry--;
+          if (p.carry === 0) p.carryType = null;
+          return true;
+        }
+      }
+    }
 
-    const { TX, TY, BS } = Game.Config.TOWER;
-    const wx = TX + slot.gx * BS + BS / 2;
-    const wy = TY + slot.gz * BS + BS / 2;
-    if (Game.Economy.placeBlockAt(slot.idx, wx, wy)) {
-      p.carry--;
-      if (p.carry === 0) p.carryType = null;
+    // 2. Sonst ausgewaehlten Gegenstand aus der Inventar-Leiste auf dem Raster platzieren
+    if (Game.World.placeSelectedInventoryItem()) {
       return true;
     }
+
     return false;
   },
 
@@ -61,11 +71,19 @@ Game.Entities = {
     }
   },
 
+  getStationEntryCell(st, side) {
+    const { COLS, ROWS } = Game.Config;
+    const r = Math.max(0, Math.min(ROWS - 1, st.r + 1));
+    const c = side === 'LEFT'
+      ? Math.max(0, st.c - 1)
+      : Math.min(COLS - 1, st.c + 3);
+    return { r, c };
+  },
+
   updatePlayer(dt, keys, baseSpd, maxCarry) {
     const s = Game.State.data;
     const p = s.player;
     const q = s.quarry;
-    const m = s.mason;
     const t = s.tower;
     let dx = 0;
     let dy = 0;
@@ -92,7 +110,7 @@ Game.Entities = {
 
     if (p.carry === 0) p.carryType = null;
 
-    // 1. Steinbruch: Rohsteine schlagen und Rohsteine aufladen
+    // 1. Steinbruch: Rohsteine schlagen und aufladen
     if (p.wx < 155) {
       if (q.rawStored < q.max) {
         q.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2);
@@ -111,38 +129,40 @@ Game.Entities = {
       }
     }
 
-    // 2. Steinmetz-Station: Rohsteine abladen, behauen und fertige Bausteine aufladen
-    if (p.wx >= 405 && p.wx <= 500 && p.wy >= 215 && p.wy <= 335) {
+    // 2. Alle 3x3 Steinmetz-Stationen: Rohsteine abladen, behauen und fertige Bausteine aufladen
+    const activeStation = Game.World.getStationAt(p.wx, p.wy, 12);
+    if (activeStation) {
+      const b = Game.World.getStationBounds(activeStation);
       if (p.carry > 0 && p.carryType === 'RAW') {
-        while (p.carry > 0 && m.rawInput < m.max) {
+        while (p.carry > 0 && activeStation.rawInput < activeStation.max) {
           p.carry--;
-          m.rawInput++;
+          activeStation.rawInput++;
         }
         if (p.carry === 0) p.carryType = null;
         Game.Audio.beep(280, 0.04);
       }
 
-      if (m.rawInput > 0 && m.cutStored < m.max) {
-        m.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2);
-        if (m.progress >= 1) {
-          m.progress = 0;
-          m.rawInput--;
-          m.cutStored++;
-          this.spawnDust(452, p.wy, 24, Game.Economy.getTier().top);
+      if (activeStation.rawInput > 0 && activeStation.cutStored < activeStation.max) {
+        activeStation.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2);
+        if (activeStation.progress >= 1) {
+          activeStation.progress = 0;
+          activeStation.rawInput--;
+          activeStation.cutStored++;
+          this.spawnDust(b.cx, p.wy, 24, Game.Economy.getTier().top);
           Game.Audio.beep(360, 0.04, 'triangle');
         }
       }
 
-      if (p.wx >= 460 && (p.carryType === null || p.carryType === 'CUT')) {
-        while (p.carry < maxCarry && m.cutStored > 0) {
-          m.cutStored--;
+      if (p.wx >= b.cx + 4 && (p.carryType === null || p.carryType === 'CUT')) {
+        while (p.carry < maxCarry && activeStation.cutStored > 0) {
+          activeStation.cutStored--;
           p.carry++;
           p.carryType = 'CUT';
         }
       }
     }
 
-    // 3. Ablage vor der Baugruppe: Fertige Bausteine aufnehmen (falls Helfer sie gebracht haben)
+    // 3. Ablage vor der Baugruppe: Fertige Bausteine aufnehmen
     if (p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {
       if (p.carryType === null || p.carryType === 'CUT') {
         while (p.carry < maxCarry && t.staged > 0) {
@@ -157,11 +177,12 @@ Game.Entities = {
   updateWorkers(dt) {
     const s = Game.State.data;
     const q = s.quarry;
-    const m = s.mason;
     const t = s.tower;
+    const stations = s.masonStations;
     const { TX, TY, BS } = Game.Config.TOWER;
 
-    for (const w of s.workers) {
+    for (let wi = 0; wi < s.workers.length; wi++) {
+      const w = s.workers[wi];
       const wSpd = 145 + (w.stats.speed.lvl - 1) * 26;
       const wCarryCap = w.stats.carry.lvl;
       const wMineLvl = w.stats.mine.lvl;
@@ -179,29 +200,52 @@ Game.Entities = {
           }
         }
       } else if (w.role === 'MASON') {
-        if (m.rawInput > 0 && m.cutStored < m.max) {
-          w.prog += dt * (0.45 + wMasonLvl * 0.18);
-          if (w.prog >= 1) {
-            w.prog = 0;
-            const batchCap = 1 + Math.floor((wMasonLvl - 1) / 2);
-            const batch = Math.min(batchCap, m.rawInput, m.max - m.cutStored);
-            m.rawInput -= batch;
-            m.cutStored += batch;
-            this.spawnDust(452, w.wy, 24, Game.Economy.getTier().top);
+        // Verteile Steinmetz-Helfer automatisch auf Stationen mit Rohsteinen
+        let st = stations.find(item => item.id === w.targetStationId && item.rawInput > 0 && item.cutStored < item.max);
+        if (!st) {
+          const candidates = stations.filter(item => item.rawInput > 0 && item.cutStored < item.max);
+          st = candidates.length > 0 ? candidates[wi % candidates.length] : stations[wi % stations.length];
+          if (st) w.targetStationId = st.id;
+        }
+        if (st) {
+          const b = Game.World.getStationBounds(st);
+          w.wx = b.cx + ((wi % 3) - 1) * 8;
+          w.wy = b.cy - 18 + (wi % 4) * 12;
+          if (st.rawInput > 0 && st.cutStored < st.max) {
+            w.prog += dt * (0.45 + wMasonLvl * 0.18);
+            if (w.prog >= 1) {
+              w.prog = 0;
+              const batchCap = 1 + Math.floor((wMasonLvl - 1) / 2);
+              const batch = Math.min(batchCap, st.rawInput, st.max - st.cutStored);
+              st.rawInput -= batch;
+              st.cutStored += batch;
+              this.spawnDust(b.cx, w.wy, 24, Game.Economy.getTier().top);
+            }
           }
         }
       } else if (w.role === 'CARRIER_MASON') {
         if (!w.task || w.task === 'IDLE') {
-          if (q.rawStored > 0 && m.rawInput < m.max) {
-            const take = Math.min(wCarryCap, q.rawStored, m.max - m.rawInput);
-            q.rawStored -= take;
-            w.carry = take;
-            w.carryType = 'RAW';
-            w.route = Game.Pathfinding.findRoute(11, 0, 11, 8);
-            w.step = 0;
-            w.task = 'RAW_TO_MASON';
-            w.rolling = false;
-            w.dir = 1;
+          if (q.rawStored > 0) {
+            // Waehle Steinmetz-Station mit dem geringsten Rohstein-Vorrat
+            let bestSt = null;
+            for (const st of stations) {
+              if (st.rawInput < st.max && (!bestSt || st.rawInput < bestSt.rawInput)) {
+                bestSt = st;
+              }
+            }
+            if (bestSt) {
+              const take = Math.min(wCarryCap, q.rawStored, bestSt.max - bestSt.rawInput);
+              q.rawStored -= take;
+              w.carry = take;
+              w.carryType = 'RAW';
+              w.targetStationId = bestSt.id;
+              const entry = this.getStationEntryCell(bestSt, 'LEFT');
+              w.route = Game.Pathfinding.findRoute(11, 0, entry.r, entry.c);
+              w.step = 0;
+              w.task = 'RAW_TO_MASON';
+              w.rolling = false;
+              w.dir = 1;
+            }
           }
         } else {
           const target = w.route[w.step];
@@ -218,10 +262,14 @@ Game.Entities = {
             w.step++;
             if (w.step >= w.route.length) {
               if (w.task === 'RAW_TO_MASON') {
-                m.rawInput = Math.min(m.max, m.rawInput + w.carry);
+                const st = stations.find(item => item.id === w.targetStationId) || stations[0];
+                if (st) {
+                  st.rawInput = Math.min(st.max, st.rawInput + w.carry);
+                }
                 w.carry = 0;
                 w.carryType = null;
-                w.route = Game.Pathfinding.findRoute(11, 8, 11, 0);
+                const entry = st ? this.getStationEntryCell(st, 'LEFT') : { r: 11, c: 8 };
+                w.route = Game.Pathfinding.findRoute(entry.r, entry.c, 11, 0);
                 w.step = 0;
                 w.task = 'RETURN_QUARRY';
                 w.rolling = true;
@@ -241,16 +289,27 @@ Game.Entities = {
         }
       } else if (w.role === 'CARRIER_TOWER') {
         if (!w.task || w.task === 'IDLE') {
-          if (m.cutStored > 0 && t.staged < t.maxStaged) {
-            const take = Math.min(wCarryCap, m.cutStored, t.maxStaged - t.staged);
-            m.cutStored -= take;
-            w.carry = take;
-            w.carryType = 'CUT';
-            w.route = Game.Pathfinding.findRoute(11, 12, 11, 21);
-            w.step = 0;
-            w.task = 'CUT_TO_STAGED';
-            w.rolling = false;
-            w.dir = 1;
+          if (t.staged < t.maxStaged) {
+            // Waehle Steinmetz-Station mit den meisten fertigen Bausteinen
+            let bestSt = null;
+            for (const st of stations) {
+              if (st.cutStored > 0 && (!bestSt || st.cutStored > bestSt.cutStored)) {
+                bestSt = st;
+              }
+            }
+            if (bestSt) {
+              const take = Math.min(wCarryCap, bestSt.cutStored, t.maxStaged - t.staged);
+              bestSt.cutStored -= take;
+              w.carry = take;
+              w.carryType = 'CUT';
+              w.targetStationId = bestSt.id;
+              const entry = this.getStationEntryCell(bestSt, 'RIGHT');
+              w.route = Game.Pathfinding.findRoute(entry.r, entry.c, 11, 21);
+              w.step = 0;
+              w.task = 'CUT_TO_STAGED';
+              w.rolling = false;
+              w.dir = 1;
+            }
           }
         } else {
           const target = w.route[w.step];
@@ -276,8 +335,10 @@ Game.Entities = {
                 w.rolling = true;
                 w.dir = -1;
               } else if (w.task === 'RETURN_MASON') {
-                w.wx = 495;
-                w.wy = 285;
+                const st = stations[0];
+                const b = st ? Game.World.getStationBounds(st) : { x2: 490, cy: 285 };
+                w.wx = b.x2 + 10;
+                w.wy = b.cy;
                 w.rolling = false;
                 w.dir = 1;
                 w.task = 'IDLE';

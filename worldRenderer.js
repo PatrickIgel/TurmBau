@@ -42,33 +42,49 @@ Game.WorldRenderer = {
       }
     }
 
-    // 3. Steinmetz-Station (Mitte des Spielfelds, 3x4 Felder = 75x100)
-    drawBox(ctx, 415, 225, 0, 75, 100, 8, '#5d4037', '#8d6e63');
-    drawBox(ctx, 443, 245, 8, 19, 60, 18, '#37474f', '#90a4ae');
-
-    // Rohstein-Eingangslager
-    for (let i = 0; i < s.mason.rawInput; i++) {
-      const col = i % 2;
-      const row = Math.floor((i % 10) / 2);
-      const lvl = Math.floor(i / 10);
-      drawBox(ctx, 417 + col * 13, 232 + row * 17, 8 + lvl * 9, 11, 11, 8, '#607d8b', '#b0bec5');
+    // Bau-Vorschau auf dem Raster (wenn Inventar-Item ausgewaehlt ist)
+    const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
+    if (preview) {
+      const px = OX + GX + preview.c * TILE;
+      const py = OY + (GY + preview.r * TILE) * YSCALE;
+      const pw = preview.w * TILE;
+      const ph = preview.h * TILE * YSCALE;
+      ctx.fillStyle = preview.valid ? 'rgba(255, 213, 79, 0.35)' : 'rgba(229, 57, 53, 0.35)';
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = preview.valid ? '#ffd54f' : '#e53935';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(px, py, pw, ph);
     }
 
-    // Fertige Bausteine Ausgangslager
-    for (let i = 0; i < s.mason.cutStored; i++) {
-      const col = i % 2;
-      const row = Math.floor((i % 10) / 2);
-      const lvl = Math.floor(i / 10);
-      drawBox(ctx, 464 + col * 13, 232 + row * 17, 8 + lvl * 9, 11, 11, 8, tier.front, tier.top);
-    }
+    // 3. Alle 3x3 Steinmetz-Stationen (75x75)
+    for (const st of s.masonStations) {
+      const b = Game.World.getStationBounds(st);
+      drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#5d4037', '#8d6e63');
+      drawBox(ctx, b.cx - 9, b.y1 + 14, 8, 18, b.size - 28, 18, '#37474f', '#90a4ae');
 
-    // Fortschrittsbalken ueber dem Steinmetz
-    if (s.mason.progress > 0) {
-      const barPos = toScreen(428, 225, 36);
-      ctx.fillStyle = '#111';
-      ctx.fillRect(barPos.x, barPos.y, 48, 7);
-      ctx.fillStyle = '#ffd54f';
-      ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, s.mason.progress), 5);
+      // Rohstein-Eingangslager (links auf dem Tisch)
+      for (let i = 0; i < st.rawInput; i++) {
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.x1 + 3 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, '#607d8b', '#b0bec5');
+      }
+
+      // Fertige Bausteine Ausgangslager (rechts auf dem Tisch)
+      for (let i = 0; i < st.cutStored; i++) {
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, tier.front, tier.top);
+      }
+
+      if (st.progress > 0) {
+        const barPos = toScreen(b.cx - 24, b.y1, 36);
+        ctx.fillStyle = '#111';
+        ctx.fillRect(barPos.x, barPos.y, 48, 7);
+        ctx.fillStyle = '#ffd54f';
+        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, st.progress), 5);
+      }
     }
 
     // 4. Ablage-Palette vor der Baugruppe (fuer angelieferte Bausteine)
@@ -105,7 +121,6 @@ Game.WorldRenderer = {
         if (s.tower.grid[idx]) {
           drawBox(ctx, bx, by, baseZ, bs, bs, bh, tier.front, tier.top);
         } else {
-          // Fehlender Stein-Platz als Bauplan-Raster zeichnen
           const sp = toScreen(bx, by, baseZ);
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
           ctx.lineWidth = 1;

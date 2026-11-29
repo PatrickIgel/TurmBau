@@ -6,6 +6,112 @@ Game.World = {
     Game.HUD.syncButtons();
   },
 
+  getStationBounds(st) {
+    const { GX, GY, TILE } = Game.Config;
+    const x1 = GX + st.c * TILE;
+    const y1 = GY + st.r * TILE;
+    const size = 3 * TILE; // 3x3 Felder = 75x75
+    return {
+      x1,
+      y1,
+      x2: x1 + size,
+      y2: y1 + size,
+      cx: x1 + size / 2,
+      cy: y1 + size / 2,
+      size
+    };
+  },
+
+  getStationAt(wx, wy, pad = 10) {
+    const stations = Game.State.data.masonStations;
+    for (const st of stations) {
+      const b = this.getStationBounds(st);
+      if (wx >= b.x1 - pad && wx <= b.x2 + pad && wy >= b.y1 - pad && wy <= b.y2 + pad) {
+        return st;
+      }
+    }
+    return null;
+  },
+
+  getSelectedInventoryKey() {
+    const s = Game.State.data;
+    const keys = Object.keys(s.inventory);
+    const key = keys[s.selectedHotbarSlot] || null;
+    if (!key || (s.inventory[key] || 0) <= 0) return null;
+    return key;
+  },
+
+  getBuildPreview(wx, wy) {
+    const key = this.getSelectedInventoryKey();
+    if (!key) return null;
+
+    const { GX, GY, TILE, COLS, ROWS } = Game.Config;
+    const c = Math.floor((wx - GX) / TILE);
+    const r = Math.floor((wy - GY) / TILE);
+    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
+
+    if (key === 'PATH') {
+      const valid = !Game.Pathfinding.isMasonCell(r, c)
+        && Game.State.data.grid[r][c] !== Game.Config.TILES.PATH;
+      return { key: 'PATH', c, r, w: 1, h: 1, valid };
+    }
+
+    if (key === 'MASON') {
+      const sc = Math.max(0, Math.min(COLS - 3, c - 1));
+      const sr = Math.max(0, Math.min(ROWS - 3, r - 1));
+      let valid = true;
+      for (let rr = sr; rr < sr + 3; rr++) {
+        for (let cc = sc; cc < sc + 3; cc++) {
+          if (Game.Pathfinding.isMasonCell(rr, cc)) valid = false;
+        }
+      }
+      return { key: 'MASON', c: sc, r: sr, w: 3, h: 3, valid };
+    }
+
+    return null;
+  },
+
+  placeSelectedInventoryItem() {
+    const s = Game.State.data;
+    const preview = this.getBuildPreview(s.player.wx, s.player.wy);
+    if (!preview || !preview.valid) return false;
+
+    const key = preview.key;
+    if ((s.inventory[key] || 0) <= 0) return false;
+
+    if (key === 'PATH') {
+      s.grid[preview.r][preview.c] = Game.Config.TILES.PATH;
+      s.inventory.PATH--;
+      Game.Audio.beep(320, 0.05);
+      Game.HUD.renderHotbar();
+      return true;
+    }
+
+    if (key === 'MASON') {
+      for (let rr = preview.r; rr < preview.r + 3; rr++) {
+        for (let cc = preview.c; cc < preview.c + 3; cc++) {
+          s.grid[rr][cc] = Game.Config.TILES.GRASS;
+        }
+      }
+      s.masonStations.push({
+        id: s.nextStationId++,
+        c: preview.c,
+        r: preview.r,
+        rawInput: 0,
+        cutStored: 0,
+        max: 25,
+        progress: 0
+      });
+      s.inventory.MASON--;
+      Game.Audio.beep(420, 0.08);
+      Game.HUD.renderHotbar();
+      Game.Storage.save();
+      return true;
+    }
+
+    return false;
+  },
+
   isInsideTowerArea(wx, wy) {
     const { TX, TY, BS } = Game.Config.TOWER;
     const size = 8 * BS;
@@ -23,7 +129,6 @@ Game.World = {
       if (!grid[idx]) return { idx, gx, gz };
     }
 
-    // Naechstes fehlendes Feld in direkter Reichweite (18px) um den Igel finden
     let best = null;
     let bestDist = 18;
     for (let r = 0; r < 8; r++) {
@@ -46,18 +151,27 @@ Game.World = {
     const inMain = wx >= 85 && wx <= 805 && wy >= 5 && wy <= 545;
     const inTower = this.isInsideTowerArea(wx, wy);
     if (!inMain && !inTower) return true;
-    if (wx > 438 && wx < 468 && wy > 235 && wy < 315) return true;
+
+    for (const st of Game.State.data.masonStations) {
+      const b = this.getStationBounds(st);
+      if (wx > b.cx - 14 && wx < b.cx + 14 && wy > b.cy - 26 && wy < b.cy + 26) {
+        return true;
+      }
+    }
     return false;
   },
 
   interactAt(wx, wy, isClick) {
+    const s = Game.State.data;
+
     if (isClick) {
       if (wx < 145 && wy > 0 && wy < 550) {
         Game.Entities.mineClick();
         return;
       }
-      if (wx >= 410 && wx <= 495 && wy >= 220 && wy <= 330) {
-        Game.Entities.cutClick();
+      const st = this.getStationAt(wx, wy, 4);
+      if (st) {
+        Game.Entities.cutClick(st);
         return;
       }
       if (this.isInsideTowerArea(wx, wy)) {
@@ -66,22 +180,32 @@ Game.World = {
       }
     }
 
-    const { GX, GY, TILE, COLS, ROWS, TILES, PATH_COSTS } = Game.Config;
+    const { GX, GY, TILE, COLS, ROWS, TILES } = Game.Config;
     const c = Math.floor((wx - GX) / TILE);
     const r = Math.floor((wy - GY) / TILE);
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return;
-    if (Game.Pathfinding.isMasonCell(r, c)) return;
 
-    const s = Game.State.data;
-    const cur = s.grid[r][c];
-
-    if (s.tool === 'PATH' && cur !== TILES.PATH && s.money >= PATH_COSTS.PATH) {
-      s.money -= PATH_COSTS.PATH;
-      s.grid[r][c] = TILES.PATH;
-      Game.Audio.beep(320, 0.05);
-    } else if (s.tool === 'ERASE' && cur === TILES.PATH) {
-      s.grid[r][c] = TILES.GRASS;
-      Game.Audio.beep(180, 0.05);
+    if (s.tool === 'ERASE') {
+      // Zusätzliche Steinmetz-Stationen abreissen (erste Station bleibt erhalten)
+      if (isClick && s.masonStations.length > 1) {
+        for (let i = 1; i < s.masonStations.length; i++) {
+          const st = s.masonStations[i];
+          if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+            s.quarry.rawStored = Math.min(s.quarry.max, s.quarry.rawStored + st.rawInput);
+            s.masonStations.splice(i, 1);
+            s.inventory.MASON = (s.inventory.MASON || 0) + 1;
+            Game.Audio.beep(180, 0.06);
+            Game.HUD.renderHotbar();
+            return;
+          }
+        }
+      }
+      if (!Game.Pathfinding.isMasonCell(r, c) && s.grid[r][c] === TILES.PATH) {
+        s.grid[r][c] = TILES.GRASS;
+        s.inventory.PATH = (s.inventory.PATH || 0) + 1;
+        Game.Audio.beep(180, 0.05);
+        Game.HUD.renderHotbar();
+      }
     }
   }
 };

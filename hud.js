@@ -6,6 +6,7 @@ Game.HUD = {
   selectedHelperId: null,
 
   openHelperModal() {
+    this.closeBuildModal();
     document.getElementById('helperModal').classList.remove('hidden');
     this.renderHelperModal();
   },
@@ -14,11 +15,107 @@ Game.HUD = {
     document.getElementById('helperModal').classList.add('hidden');
   },
 
+  openBuildModal() {
+    this.closeHelperModal();
+    document.getElementById('buildModal').classList.remove('hidden');
+    this.renderBuildModal();
+  },
+
+  closeBuildModal() {
+    document.getElementById('buildModal').classList.add('hidden');
+  },
+
   setHelperTab(tab) {
     this.helperTab = tab;
     document.getElementById('tabHireBtn').classList.toggle('active', tab === 'HIRE');
     document.getElementById('tabManageBtn').classList.toggle('active', tab === 'MANAGE');
     this.renderHelperModal();
+  },
+
+  selectHotbarSlot(slotIdx) {
+    const s = Game.State.data;
+    if (slotIdx < 0 || slotIdx >= Game.Config.HOTBAR_SLOTS) return;
+    s.selectedHotbarSlot = slotIdx;
+    this.renderHotbar();
+  },
+
+  renderHotbar() {
+    const box = document.getElementById('hotbarBox');
+    if (!box) return;
+    const s = Game.State.data;
+    const invKeys = Object.keys(s.inventory);
+    box.innerHTML = '';
+
+    for (let i = 0; i < Game.Config.HOTBAR_SLOTS; i++) {
+      const key = invKeys[i] || null;
+      const count = key ? (s.inventory[key] || 0) : 0;
+      const def = key ? Game.Config.BUILD_ITEMS[key] : null;
+      const isSelected = s.selectedHotbarSlot === i;
+
+      const slot = document.createElement('button');
+      slot.className = 'hotbar-slot'
+        + (isSelected ? ' selected' : '')
+        + (count <= 0 ? ' empty' : '');
+      slot.onclick = () => this.selectHotbarSlot(i);
+
+      let inner = `<span class="hotbar-key">${i + 1}</span>`;
+      if (def) {
+        const iconClass = key === 'PATH' ? 'path' : 'mason';
+        inner += `
+          <div class="hotbar-icon ${iconClass}"></div>
+          <div class="hotbar-label">${def.shortName}</div>
+          <div class="hotbar-count">${count}</div>
+        `;
+      }
+      slot.innerHTML = inner;
+      box.appendChild(slot);
+    }
+  },
+
+  renderBuildModal() {
+    const s = Game.State.data;
+    const body = document.getElementById('buildModalBody');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const grid = document.createElement('div');
+    grid.className = 'shop-grid';
+
+    for (const [key, item] of Object.entries(Game.Config.BUILD_ITEMS)) {
+      const card = document.createElement('div');
+      card.className = 'shop-item-card' + (item.comingSoon ? ' locked' : '');
+
+      const owned = s.inventory[key] || 0;
+      const cost = s.buildShopCosts[key] !== undefined ? s.buildShopCosts[key] : item.baseCost;
+
+      card.innerHTML = `
+        <div>
+          <div class="shop-item-head">
+            <span class="shop-item-title">${item.name}</span>
+            ${!item.comingSoon ? `<span class="shop-item-owned">Inventar: ${owned}</span>` : ''}
+          </div>
+          <div class="shop-item-desc">${item.desc}</div>
+        </div>
+      `;
+
+      const btn = document.createElement('button');
+      btn.className = 'shop-buy-btn';
+      if (item.comingSoon) {
+        btn.disabled = true;
+        btn.textContent = 'DEMNÄCHST VERFÜGBAR';
+      } else {
+        btn.dataset.buildItemKey = key;
+        btn.dataset.buildItemCost = cost;
+        btn.disabled = s.money < cost;
+        btn.textContent = `KAUFEN (${cost} EUR)`;
+        btn.onclick = () => Game.Economy.buyBuildItem(key);
+      }
+
+      card.appendChild(btn);
+      grid.appendChild(card);
+    }
+
+    body.appendChild(grid);
   },
 
   renderHelperModal() {
@@ -155,7 +252,7 @@ Game.HUD = {
 
   syncButtons() {
     const s = Game.State.data;
-    const map = { MOVE: 'toolMove', PATH: 'toolPath', ERASE: 'toolErase' };
+    const map = { MOVE: 'toolMove', ERASE: 'toolErase' };
     Object.values(map).forEach(id => document.getElementById(id).classList.remove('active'));
     if (map[s.tool]) document.getElementById(map[s.tool]).classList.add('active');
     document.getElementById('soundBtn').textContent = 'TON: ' + (s.sound ? 'AN' : 'AUS');
@@ -169,13 +266,17 @@ Game.HUD = {
     const s = Game.State.data;
     const tier = Game.Economy.getTier();
 
+    const totalMasonRaw = s.masonStations.reduce((sum, st) => sum + st.rawInput, 0);
+    const totalMasonCut = s.masonStations.reduce((sum, st) => sum + st.cutStored, 0);
+    const totalMasonMax = s.masonStations.reduce((sum, st) => sum + st.max, 0);
+
     document.getElementById('moneyTxt').textContent = s.money + ' EUR';
     document.getElementById('floorTxt').textContent = `${s.floor} (${tier.name})`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
     document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;
     document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
-    document.getElementById('masonRawTxt').textContent = `${s.mason.rawInput}/${s.mason.max}`;
-    document.getElementById('cutTxt').textContent = `${s.mason.cutStored}/${s.mason.max}`;
+    document.getElementById('masonRawTxt').textContent = `${totalMasonRaw}/${totalMasonMax}`;
+    document.getElementById('cutTxt').textContent = `${totalMasonCut}/${totalMasonMax}`;
     document.getElementById('helperCountTxt').textContent = s.workers.length;
     document.getElementById('tabHelperCount').textContent = s.workers.length;
 
@@ -186,20 +287,32 @@ Game.HUD = {
 
     const placeBtn = document.getElementById('placeBtn');
     if (placeBtn) {
-      const canPlace = s.player.carry > 0
+      const canPlaceBlock = s.player.carry > 0
         && s.player.carryType === 'CUT'
         && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
+      const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
+      const canPlaceBuild = Boolean(preview && preview.valid);
+
+      const canPlace = canPlaceBlock || canPlaceBuild;
       placeBtn.disabled = !canPlace;
       placeBtn.classList.toggle('ready', canPlace);
     }
 
-    const modal = document.getElementById('helperModal');
-    if (modal && !modal.classList.contains('hidden')) {
+    const helperModal = document.getElementById('helperModal');
+    if (helperModal && !helperModal.classList.contains('hidden')) {
       const hireBtn = document.getElementById('hireHelperActionBtn');
       if (hireBtn) hireBtn.disabled = s.money < s.helperHireCost;
-      modal.querySelectorAll('.stat-btn').forEach(sb => {
+      helperModal.querySelectorAll('.stat-btn').forEach(sb => {
         const cost = Number(sb.dataset.statCost) || 0;
         sb.disabled = s.money < cost;
+      });
+    }
+
+    const buildModal = document.getElementById('buildModal');
+    if (buildModal && !buildModal.classList.contains('hidden')) {
+      buildModal.querySelectorAll('.shop-buy-btn[data-build-item-cost]').forEach(btn => {
+        const cost = Number(btn.dataset.buildItemCost) || 0;
+        btn.disabled = s.money < cost;
       });
     }
   }

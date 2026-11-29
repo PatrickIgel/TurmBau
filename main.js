@@ -1,31 +1,34 @@
+window.Game = window.Game || {};
+
 (function () {
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
+  canvas.width = Game.Config.W;
+  canvas.height = Game.Config.H;
 
   Game.State.init();
   Game.Storage.load();
+
   Game.Input.init(canvas);
   Game.HUD.renderUpgrades();
+  Game.HUD.renderHotbar();
   Game.HUD.syncButtons();
 
-  let last = performance.now();
+  let lastTime = performance.now();
 
-  function loop(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-
-    if (canvas.width !== Game.Config.W || canvas.height !== Game.Config.H) {
-      canvas.width = Game.Config.W;
-      canvas.height = Game.Config.H;
-    }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
 
     Game.Simulation.update(dt);
-    Game.WorldRenderer.draw(ctx);
-    Game.EntityRenderer.draw(ctx);
     Game.HUD.update(dt);
 
-    requestAnimationFrame(loop);
+    ctx.clearRect(0, 0, Game.Config.W, Game.Config.H);
+    Game.WorldRenderer.draw(ctx);
+    Game.EntityRenderer.draw(ctx);
+
+    requestAnimationFrame(frame);
   }
 
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 })();

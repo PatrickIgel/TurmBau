@@ -18,8 +18,8 @@
       </div>
       <div class="panel">
         <button class="btn-sm active" id="toolMove">STEUERN</button>
-        <button class="btn-sm" id="toolPath">WEG (2 EUR)</button>
         <button class="btn-sm" id="toolErase">ABRISS</button>
+        <button class="btn-sm build-shop-btn" id="buildShopBtn">BAU-SHOP</button>
         <button class="btn-sm shop-btn" id="helperShopBtn">HELFER-SHOP (<span id="helperCountTxt">0</span>)</button>
         <button class="btn-sm" id="soundBtn">TON: AN</button>
         <button class="btn-sm" id="saveBtn">SPEICHERN</button>
@@ -42,6 +42,17 @@
       </div>
     </div>
 
+    <!-- Bau-Shop Modal -->
+    <div class="modal-backdrop hidden" id="buildModal">
+      <div class="modal-box">
+        <div class="modal-header">
+          <div class="modal-title">BAU-SHOP</div>
+          <button class="btn-sm danger" id="closeBuildModal">SCHLIESSEN</button>
+        </div>
+        <div class="modal-body" id="buildModalBody"></div>
+      </div>
+    </div>
+
     <div class="hud-bottom">
       <div class="dpad">
         <button class="ctrl-btn red" data-key="ArrowLeft">LINKS</button>
@@ -49,7 +60,12 @@
         <button class="ctrl-btn red" data-key="ArrowDown">RUNTER</button>
         <button class="ctrl-btn red" data-key="ArrowRight">RECHTS</button>
       </div>
-      <div class="upgrades" id="upgBox"></div>
+
+      <div class="bottom-center">
+        <div class="hotbar" id="hotbarBox"></div>
+        <div class="upgrades" id="upgBox"></div>
+      </div>
+
       <div class="dpad">
         <button class="ctrl-btn blue" id="placeBtn" disabled>PLATZIEREN<br><small>TASTE E</small></button>
         <button class="ctrl-btn green" id="actBtn">KLOPFEN<br><small>LEERTASTE</small></button>
@@ -67,22 +83,18 @@
       document.head.appendChild(link);
 
       const scripts = [
-        // 1. Core
         'config.js',
         'state.js',
         'storage.js',
-        // 2. Systems
         'audio.js',
         'pathfinding.js',
         'economy.js',
         'world.js',
         'entities.js',
         'simulation.js',
-        // 3. Render
         'projection.js',
         'worldRenderer.js',
         'entityRenderer.js',
-        // 4. UI & Main
         'input.js',
         'hud.js',
         'main.js'

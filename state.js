@@ -19,14 +19,26 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 4,
+      version: 5,
       money: 10,
       floor: 1,
       placedInFloor: 0,
       sound: true,
       tool: 'MOVE',
       quarry: { rawStored: 3, max: 25, progress: 0 },
-      mason: { rawInput: 1, cutStored: 1, max: 25, progress: 0 },
+      masonStations: [
+        { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0 }
+      ],
+      nextStationId: 2,
+      buildShopCosts: {
+        PATH: Game.Config.BUILD_ITEMS.PATH.baseCost,
+        MASON: Game.Config.BUILD_ITEMS.MASON.baseCost
+      },
+      inventory: {
+        PATH: 0,
+        MASON: 0
+      },
+      selectedHotbarSlot: 0,
       tower: {
         grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(false),
         staged: 0,

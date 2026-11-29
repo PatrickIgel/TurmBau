@@ -6,8 +6,9 @@ Game.Input = {
 
   triggerAction() {
     const p = Game.State.data.player;
-    if (p.wx >= 405 && p.wx <= 500 && p.wy >= 215 && p.wy <= 335) {
-      Game.Entities.cutClick();
+    const st = Game.World.getStationAt(p.wx, p.wy, 16);
+    if (st) {
+      Game.Entities.cutClick(st);
     } else {
       Game.Entities.mineClick();
     }
@@ -25,8 +26,12 @@ Game.Input = {
           e.preventDefault();
         }
       }
+      if (e.key >= '1' && e.key <= String(Game.Config.HOTBAR_SLOTS)) {
+        Game.HUD.selectHotbarSlot(Number(e.key) - 1);
+      }
       if (e.key === 'Escape') {
         Game.HUD.closeHelperModal();
+        Game.HUD.closeBuildModal();
       }
     });
 
@@ -57,13 +62,15 @@ Game.Input = {
     });
 
     document.getElementById('toolMove').onclick = () => Game.World.setTool('MOVE');
-    document.getElementById('toolPath').onclick = () => Game.World.setTool('PATH');
     document.getElementById('toolErase').onclick = () => Game.World.setTool('ERASE');
 
     document.getElementById('helperShopBtn').onclick = () => Game.HUD.openHelperModal();
     document.getElementById('closeHelperModal').onclick = () => Game.HUD.closeHelperModal();
     document.getElementById('tabHireBtn').onclick = () => Game.HUD.setHelperTab('HIRE');
     document.getElementById('tabManageBtn').onclick = () => Game.HUD.setHelperTab('MANAGE');
+
+    document.getElementById('buildShopBtn').onclick = () => Game.HUD.openBuildModal();
+    document.getElementById('closeBuildModal').onclick = () => Game.HUD.closeBuildModal();
 
     document.getElementById('soundBtn').onclick = () => {
       Game.Audio.toggle();

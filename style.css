@@ -91,6 +91,11 @@ canvas {
   color: #fff;
 }
 
+.btn-sm.build-shop-btn {
+  background: #2e7d32;
+  color: #fff;
+}
+
 .btn-sm.danger {
   background: #c62828;
 }
@@ -227,6 +232,74 @@ canvas {
   cursor: not-allowed;
 }
 
+/* Bau-Shop Karten */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.shop-item-card {
+  background: #37474f;
+  border: 3px solid #111;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shop-item-card.locked {
+  opacity: 0.65;
+}
+
+.shop-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-item-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffd54f;
+}
+
+.shop-item-owned {
+  background: #263238;
+  border: 2px solid #111;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #81d4fa;
+}
+
+.shop-item-desc {
+  font-size: 12px;
+  color: #eceff1;
+  line-height: 1.35;
+}
+
+.shop-buy-btn {
+  background: #43a047;
+  color: #fff;
+  border: 3px solid #111;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #111;
+}
+
+.shop-buy-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .helper-list {
   display: flex;
   flex-direction: column;
@@ -344,6 +417,95 @@ canvas {
   gap: 10px;
 }
 
+.bottom-center {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 56%;
+}
+
+/* Minecraft-artige Inventar-Hotbar */
+.hotbar {
+  pointer-events: auto;
+  display: flex;
+  gap: 6px;
+  background: rgba(24, 32, 36, 0.92);
+  border: 3px solid #111;
+  border-radius: 10px;
+  padding: 5px;
+  box-shadow: 0 4px 0 #111;
+}
+
+.hotbar-slot {
+  width: 68px;
+  height: 54px;
+  background: #37474f;
+  border: 3px solid #111;
+  border-radius: 7px;
+  color: #fff;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  text-align: center;
+}
+
+.hotbar-slot.selected {
+  border-color: #ffd54f;
+  background: #546e7a;
+  box-shadow: inset 0 0 0 2px #ff9800;
+}
+
+.hotbar-slot.empty {
+  opacity: 0.45;
+}
+
+.hotbar-key {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  color: #b0bec5;
+}
+
+.hotbar-icon {
+  width: 18px;
+  height: 14px;
+  border: 2px solid #111;
+  border-radius: 3px;
+  margin-bottom: 2px;
+}
+
+.hotbar-icon.path {
+  background: #d7ccc8;
+}
+
+.hotbar-icon.mason {
+  background: #8d6e63;
+}
+
+.hotbar-label {
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.hotbar-count {
+  position: absolute;
+  bottom: 2px;
+  right: 4px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffd54f;
+  text-shadow: 1px 1px 0 #111;
+}
+
 .dpad {
   pointer-events: auto;
   display: flex;
@@ -410,7 +572,6 @@ canvas {
   gap: 6px;
   flex-wrap: wrap;
   justify-content: center;
-  max-width: 52%;
 }
 
 .upg-btn {

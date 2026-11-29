@@ -13,7 +13,7 @@ Game.Config = {
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
   FLOORS_PER_TIER: 5,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v4',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v5',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
@@ -24,12 +24,45 @@ Game.Config = {
     CARRIER_TOWER: 'Träger zur Baugruppe',
     BUILDER: 'Bauarbeiter'
   },
-  MASON_GRID: {
-    C_MIN: 9,
-    C_MAX: 11,
-    R_MIN: 9,
-    R_MAX: 12
+  BUILD_ITEMS: {
+    PATH: {
+      id: 'PATH',
+      name: 'Weg-Platte',
+      shortName: 'WEG',
+      desc: 'Erhöht das Lauftempo von dir und deinen Trägern (+60%).',
+      baseCost: 2,
+      mult: 1.0,
+      comingSoon: false
+    },
+    MASON: {
+      id: 'MASON',
+      name: 'Steinmetz-Station (3×3)',
+      shortName: 'METZ 3×3',
+      desc: 'Behaut Rohsteine zu fertigen Bausteinen (3×3 Rasterfelder).',
+      baseCost: 35,
+      mult: 1.8,
+      comingSoon: false
+    },
+    CRANE: {
+      id: 'CRANE',
+      name: 'Baukran',
+      shortName: 'KRAN',
+      desc: 'Hebt mehrere Bausteine gleichzeitig in die Etage.',
+      baseCost: 0,
+      mult: 1,
+      comingSoon: true
+    },
+    CONVEYOR: {
+      id: 'CONVEYOR',
+      name: 'Förderband & Gerüst',
+      shortName: 'BAND',
+      desc: 'Transportiert Steine vollautomatisch über das Feld.',
+      baseCost: 0,
+      mult: 1,
+      comingSoon: true
+    }
   },
+  HOTBAR_SLOTS: 6,
   TOWER: {
     TX: 815,
     TY: 175,
@@ -39,9 +72,6 @@ Game.Config = {
   TILES: {
     GRASS: 0,
     PATH: 1
-  },
-  PATH_COSTS: {
-    PATH: 2
   },
   TIERS: [
     { name: 'Sandstein', front: '#d9a05b', top: '#f5d293', val: 1 },
