@@ -225,6 +225,96 @@ Game.WorldRenderer = {
     }
   },
 
+  drawMines(ctx, s, MINES) {
+    const { drawBox, toScreen } = Game.Projection;
+    const { OX, OY, YSCALE } = Game.Config;
+
+    ctx.save();
+    ctx.font = 'bold 11px sans-serif';
+
+    for (const [key, def] of Object.entries(MINES)) {
+      const mState = s.mines[key];
+      const unlocked = Boolean(mState && mState.unlocked);
+      const wx = def.wx;
+      const wy = def.wy;
+
+      // Farbpalette passend zum jeweiligen Rohstoff (Gesteinskoerper + Erzadern)
+      const rockFront = unlocked ? '#37474f' : '#263238';
+      const rockTop = unlocked ? '#546e7a' : '#37474f';
+      const veinFront = unlocked ? def.front : '#455a64';
+      const veinTop = unlocked ? def.top : '#607d8b';
+      const glintCol = unlocked ? (def.dust || def.top) : '#78909c';
+
+      // 1. Subtiler 2.5D-Bodenschatten & Holz-Ladeplattform fuer das Erz-Lager (exakte Positionen)
+      ctx.fillStyle = 'rgba(13, 15, 18, 0.22)';
+      ctx.fillRect(OX + wx - 3, OY + (wy - 2) * YSCALE, 81, 38 * YSCALE);
+
+      // Flaches Holz-Sammelbett unter den gefoerderten Erzbloecken (wy + 32..46)
+      drawBox(ctx, wx + 2, wy + 32, 0, 71, 14, 2, unlocked ? '#4e342e' : '#37474f', unlocked ? '#6d4c41' : '#455a64');
+
+      // 2. Kompaktes, mehrstufiges 2.5D-Felsmassiv (Grundflaeche 75x32)
+      // Unterer Fels-Sockel (z = 0..16)
+      drawBox(ctx, wx, wy, 0, 75, 32, 16, rockFront, rockTop);
+
+      // Zweite abgestufte Fels-Terrasse (z = 16..26, asymetrisch nach hinten versetzt)
+      drawBox(ctx, wx + 4, wy + 1, 16, 67, 22, 10, '#455a64', '#78909c');
+
+      // Zwei markante Mineral-Felsgipfel (farblich passend zum Rohstoff, z = 26..33)
+      drawBox(ctx, wx + 8, wy + 2, 26, 26, 13, 7, veinFront, veinTop, unlocked ? def.blockType : null);
+      drawBox(ctx, wx + 42, wy + 3, 26, 22, 12, 6, veinFront, veinTop, unlocked ? def.blockType : null);
+
+      // 3. Diagonal laufende Erzader-Einlagen & Gesteinsrisse an den Flanken
+      drawBox(ctx, wx + 2, wy + 8, 6, 14, 18, 8, veinFront, veinTop);
+      drawBox(ctx, wx + 59, wy + 10, 5, 14, 16, 8, veinFront, veinTop);
+
+      // 4. Vorderer Stollen-Eingang (Stollenmundloch nach Sueden mit Grubenholz-Rahmen)
+      const portalX = wx + 22;
+      const portalY = wy + 17;
+      // Dunkler Stollenschacht
+      drawBox(ctx, portalX + 4, portalY + 2, 0, 23, 13, 14, '#0d0f12', '#1c2529');
+      // Linker & rechter Grubenholz-Stempel + Kopfbalken
+      drawBox(ctx, portalX, portalY + 3, 0, 5, 12, 15, '#4e342e', '#795548');
+      drawBox(ctx, portalX + 26, portalY + 3, 0, 5, 12, 15, '#4e342e', '#795548');
+      drawBox(ctx, portalX - 1, portalY + 2, 14, 33, 13, 4, '#5d4037', '#8d6e63');
+
+      if (!unlocked) {
+        // Gesperrte Mine: Vernagelte Holzbretter quer vor dem Stolleneingang
+        drawBox(ctx, portalX + 3, portalY + 12, 4, 25, 3, 3, '#6d4c41', '#a1887f');
+        drawBox(ctx, portalX + 3, portalY + 12, 9, 25, 3, 3, '#5d4037', '#8d6e63');
+      } else {
+        // Aktive Mine: Kleine Foerderschiene aus dem Stollen & leuchtende Erz-Kristalle am Portal
+        drawBox(ctx, portalX + 11, portalY + 13, 0, 9, 8, 2, '#37474f', '#90a4ae');
+        drawBox(ctx, portalX + 12, portalY + 14, 2, 7, 6, 3, veinFront, glintCol);
+
+        // Funkelnde Erz-Sprenkel an der Stollenfront
+        const sparkL = toScreen(wx + 9, wy + 16, 11);
+        const sparkR = toScreen(wx + 65, wy + 17, 10);
+        ctx.fillStyle = glintCol;
+        ctx.fillRect(sparkL.x, sparkL.y, 3, 3);
+        ctx.fillRect(sparkR.x, sparkR.y, 3, 3);
+      }
+
+      // 5. Kompaktes Minen-Label ueber der Felskrone
+      const labelPos = toScreen(wx + 2, wy - 4, 35);
+      const labelText = unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`;
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillText(labelText, labelPos.x + 1, labelPos.y + 1);
+      ctx.fillStyle = unlocked ? '#ffd54f' : '#cfd8dc';
+      ctx.fillText(labelText, labelPos.x, labelPos.y);
+
+      // 6. Gefoerderte Erzbloecke auf der Ladeplattform (exakte Positionen beibehalten)
+      if (unlocked) {
+        for (let i = 0; i < mState.stored; i++) {
+          const col = i % 5;
+          const lvl = Math.floor(i / 5);
+          drawBox(ctx, wx + 5 + col * 13, wy + 33, 2 + lvl * 8, 11, 11, 7, def.front, def.top, def.blockType);
+        }
+      }
+    }
+
+    ctx.restore();
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
@@ -369,30 +459,8 @@ Game.WorldRenderer = {
       }
     }
 
-    // 5. 5 Rohstoff-Minen am oberen Spielfeldrand (Kalk, Bronze, Silber, Gold, Diamant)
-    ctx.font = 'bold 11px sans-serif';
-    for (const [key, def] of Object.entries(MINES)) {
-      const mState = s.mines[key];
-      const unlocked = mState && mState.unlocked;
-      const frontCol = unlocked ? def.front : '#37474f';
-      const topCol = unlocked ? def.top : '#546e7a';
-
-      drawBox(ctx, def.wx, def.wy, 0, 75, 32, 24, frontCol, topCol, unlocked ? def.blockType : null);
-
-      const labelPos = toScreen(def.wx + 4, def.wy - 4, 26);
-      ctx.fillStyle = '#111';
-      ctx.fillText(unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`, labelPos.x + 1, labelPos.y + 1);
-      ctx.fillStyle = unlocked ? '#ffd54f' : '#cfd8dc';
-      ctx.fillText(unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`, labelPos.x, labelPos.y);
-
-      if (unlocked) {
-        for (let i = 0; i < mState.stored; i++) {
-          const col = i % 5;
-          const lvl = Math.floor(i / 5);
-          drawBox(ctx, def.wx + 5 + col * 13, def.wy + 33, lvl * 8, 11, 11, 7, def.front, def.top, def.blockType);
-        }
-      }
-    }
+    // 5. 5 aufgewertete 2.5D-Rohstoff-Minen am oberen Spielfeldrand (Kalk, Bronze, Silber, Gold, Diamant)
+    WR.drawMines(ctx, s, MINES);
 
     // 4b. Gestapeltes 2x1 Baugeruest neben dem Turm zeichnen
     const scaffoldLvl = (s.tower && s.tower.scaffoldLevel) || 0;
