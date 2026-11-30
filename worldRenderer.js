@@ -1,6 +1,81 @@
 window.Game = window.Game || {};
 
 Game.WorldRenderer = {
+  UI_FONT_FAMILY: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
+
+  drawBuildingBadge(ctx, x, y, text, opts = {}) {
+    const {
+      color = '#ffd54f',
+      borderColor = 'rgba(255, 255, 255, 0.22)',
+      bgColor = 'rgba(13, 17, 23, 0.86)',
+      fontSize = 11,
+      align = 'left',
+      progress = null,
+      progressColor = color
+    } = opts;
+
+    ctx.save();
+    ctx.font = `600 ${fontSize}px ${this.UI_FONT_FAMILY}`;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    const padX = 7;
+    const padY = 4;
+    const hasBar = typeof progress === 'number' && progress > 0;
+    const barH = hasBar ? 3 : 0;
+    const barGap = hasBar ? 3 : 0;
+
+    const metrics = ctx.measureText(text);
+    const textW = Math.ceil(metrics.width);
+    const boxW = Math.max(textW + padX * 2, hasBar ? 54 : 0);
+    const boxH = fontSize + padY * 2 + barGap + barH;
+
+    let bx = Math.round(x);
+    if (align === 'center') bx = Math.round(x - boxW / 2);
+    else if (align === 'right') bx = Math.round(x - boxW);
+    const by = Math.round(y - boxH / 2);
+
+    // Abgerundetes dunkles Namensschild (pixelgenau fuer scharfe Kanten)
+    const r = 4;
+    ctx.beginPath();
+    ctx.moveTo(bx + r, by);
+    ctx.lineTo(bx + boxW - r, by);
+    ctx.quadraticCurveTo(bx + boxW, by, bx + boxW, by + r);
+    ctx.lineTo(bx + boxW, by + boxH - r);
+    ctx.quadraticCurveTo(bx + boxW, by + boxH, bx + boxW - r, by + boxH);
+    ctx.lineTo(bx + r, by + boxH);
+    ctx.quadraticCurveTo(bx, by + boxH, bx, by + boxH - r);
+    ctx.lineTo(bx, by + r);
+    ctx.quadraticCurveTo(bx, by, bx + r, by);
+    ctx.closePath();
+
+    ctx.fillStyle = bgColor;
+    ctx.fill();
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = borderColor;
+    ctx.stroke();
+
+    // Gestochen scharfer Text auf ganzzahligen Pixelkoordinaten
+    const tx = bx + Math.round((boxW - textW) / 2);
+    const ty = by + padY + Math.round(fontSize / 2);
+    ctx.fillStyle = color;
+    ctx.fillText(text, tx, ty);
+
+    // Optional integrierter Fortschrittsbalken direkt im Schild
+    if (hasBar) {
+      const barX = bx + padX;
+      const barY = by + padY + fontSize + barGap;
+      const barW = boxW - padX * 2;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = progressColor;
+      ctx.fillRect(barX, barY, Math.round(barW * Math.min(1, progress)), barH);
+    }
+
+    ctx.restore();
+  },
+
   getItemVisuals(item) {
     const { BLOCK_TYPES, MINES } = Game.Config;
     const stoneDef = BLOCK_TYPES.STONE;
@@ -83,15 +158,19 @@ Game.WorldRenderer = {
       const arrowPos = toScreen(wx + TILE / 2 + ox, wy + TILE / 2 + oy, zBase + 1);
       Game.WorldRenderer.drawDirectionArrow(ctx, arrowPos.x, arrowPos.y, arrowDir, isInput ? '#69f0ae' : '#ffd54f');
 
-      // Kompaktes IN / OUT Etikett
+      // Sauberes, pixelgenaues IN / OUT Etikett
       const center = toScreen(wx + TILE / 2, wy + TILE / 2, zBase + 1);
-      ctx.font = 'bold 8px sans-serif';
+      const cx = Math.round(center.x);
+      const cy = Math.round(center.y);
+      const label = isInput ? 'IN' : 'OUT';
+      ctx.font = `700 9px ${Game.WorldRenderer.UI_FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#111';
-      ctx.fillText(isInput ? 'IN' : 'OUT', center.x + 1, center.y + 1);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(13, 17, 23, 0.9)';
+      ctx.strokeText(label, cx, cy);
       ctx.fillStyle = isInput ? '#b9f6ca' : '#fff59d';
-      ctx.fillText(isInput ? 'IN' : 'OUT', center.x, center.y);
+      ctx.fillText(label, cx, cy);
       ctx.restore();
     };
 
@@ -197,24 +276,16 @@ Game.WorldRenderer = {
     ctx.strokeRect(hookBottom.x - 3, hookBottom.y - 2, 6, 5);
     ctx.restore();
 
-    // 8. Kompaktes Schild & Status-Anzeige am oberen Steinbruch-Kopf
-    const titlePos = toScreen(12, 42, 58);
-    ctx.save();
-    ctx.font = 'bold 11px sans-serif';
-    ctx.fillStyle = '#0d0f12';
-    ctx.fillText(`STEINBRUCH (${s.quarry.rawStored})`, titlePos.x + 1, titlePos.y + 1);
-    ctx.fillStyle = '#ffd54f';
-    ctx.fillText(`STEINBRUCH (${s.quarry.rawStored})`, titlePos.x, titlePos.y);
-
-    // Fortschrittsbalken, falls gerade abgebaut wird
-    if (s.quarry.progress > 0) {
-      const barPos = toScreen(14, 48, 56);
-      ctx.fillStyle = '#0d0f12';
-      ctx.fillRect(barPos.x, barPos.y + 3, 50, 6);
-      ctx.fillStyle = '#ffd54f';
-      ctx.fillRect(barPos.x + 1, barPos.y + 4, 48 * Math.min(1, s.quarry.progress), 4);
-    }
-    ctx.restore();
+    // 8. Sauberes Namensschild & Fortschrittsanzeige am oberen Steinbruch-Kopf
+    const titlePos = toScreen(10, 38, 62);
+    this.drawBuildingBadge(ctx, titlePos.x, titlePos.y, `STEINBRUCH · ${s.quarry.rawStored}`, {
+      color: '#ffd54f',
+      borderColor: 'rgba(255, 213, 79, 0.45)',
+      fontSize: 11,
+      align: 'left',
+      progress: s.quarry.progress > 0 ? s.quarry.progress : null,
+      progressColor: '#ffd54f'
+    });
 
     // 9. Quadratisches Rohstein-Lager (exakte Positionen beibehalten)
     for (let i = 0; i < s.quarry.rawStored; i++) {
@@ -228,9 +299,6 @@ Game.WorldRenderer = {
   drawMines(ctx, s, MINES) {
     const { drawBox, toScreen } = Game.Projection;
     const { OX, OY, YSCALE } = Game.Config;
-
-    ctx.save();
-    ctx.font = 'bold 11px sans-serif';
 
     for (const [key, def] of Object.entries(MINES)) {
       const mState = s.mines[key];
@@ -294,13 +362,15 @@ Game.WorldRenderer = {
         ctx.fillRect(sparkR.x, sparkR.y, 3, 3);
       }
 
-      // 5. Kompaktes Minen-Label ueber der Felskrone
-      const labelPos = toScreen(wx + 2, wy - 4, 35);
-      const labelText = unlocked ? `${def.shortName} (${mState.stored})` : `${def.shortName} [GESPERRT]`;
-      ctx.fillStyle = '#0d0f12';
-      ctx.fillText(labelText, labelPos.x + 1, labelPos.y + 1);
-      ctx.fillStyle = unlocked ? '#ffd54f' : '#cfd8dc';
-      ctx.fillText(labelText, labelPos.x, labelPos.y);
+      // 5. Sauberes Namensschild mittig ueber der Felskrone
+      const labelPos = toScreen(wx + 37.5, wy - 4, 38);
+      const labelText = unlocked ? `${def.shortName} · ${mState.stored}` : `${def.shortName} · GESPERRT`;
+      this.drawBuildingBadge(ctx, labelPos.x, labelPos.y, labelText, {
+        color: unlocked ? '#ffd54f' : '#b0bec5',
+        borderColor: unlocked ? 'rgba(255, 213, 79, 0.38)' : 'rgba(176, 190, 197, 0.25)',
+        fontSize: 11,
+        align: 'center'
+      });
 
       // 6. Gefoerderte Erzbloecke auf der Ladeplattform (exakte Positionen beibehalten)
       if (unlocked) {
@@ -311,8 +381,6 @@ Game.WorldRenderer = {
         }
       }
     }
-
-    ctx.restore();
   },
 
   drawConveyors(ctx, s, WR) {
@@ -591,9 +659,6 @@ Game.WorldRenderer = {
     const { drawBox, toScreen } = Game.Projection;
     const { YSCALE } = Game.Config;
 
-    ctx.save();
-    ctx.font = 'bold 10px sans-serif';
-
     for (const cr of s.crusherStations) {
       const b = Game.World.getStationBounds(cr);
       const isWorking = cr.progress > 0;
@@ -647,12 +712,16 @@ Game.WorldRenderer = {
       ctx.stroke();
       ctx.restore();
 
-      // 4. Label
-      const crLabel = toScreen(b.x1 + 2, b.y1 - 3, 28);
-      ctx.fillStyle = '#0d0f12';
-      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x + 1, crLabel.y + 1);
-      ctx.fillStyle = '#80deea';
-      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x, crLabel.y);
+      // 4. Sauberes Namensschild mittig ueber dem Zerkleinerer (inkl. Fortschrittsbalken)
+      const crLabel = toScreen(b.cx, b.y1 - 4, 31);
+      WR.drawBuildingBadge(ctx, crLabel.x, crLabel.y, `ZERK · ${cr.oreQueue.length}`, {
+        color: '#80deea',
+        borderColor: 'rgba(128, 222, 234, 0.42)',
+        fontSize: 11,
+        align: 'center',
+        progress: isWorking ? cr.progress : null,
+        progressColor: '#80deea'
+      });
 
       // 5. Erz-Warteschlange (links) & Staub-Ausgabe (rechts) — exakte Positionen
       for (let i = 0; i < cr.oreQueue.length; i++) {
@@ -671,25 +740,11 @@ Game.WorldRenderer = {
         const lvl = Math.floor(i / 8);
         drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
       }
-
-      // 6. Fortschrittsbalken
-      if (isWorking) {
-        const barPos = toScreen(b.cx - 24, b.y1, 35);
-        ctx.fillStyle = '#0d0f12';
-        ctx.fillRect(barPos.x, barPos.y, 48, 7);
-        ctx.fillStyle = '#80deea';
-        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, cr.progress), 5);
-      }
     }
-
-    ctx.restore();
   },
 
   drawRefinerStations(ctx, s, MINES, stoneDef, BLOCK_TYPES, WR) {
     const { drawBox, toScreen } = Game.Projection;
-
-    ctx.save();
-    ctx.font = 'bold 10px sans-serif';
 
     for (const rf of s.refinerStations) {
       const b = Game.World.getStationBounds(rf);
@@ -747,12 +802,16 @@ Game.WorldRenderer = {
         ctx.restore();
       }
 
-      // 4. Label
-      const rfLabel = toScreen(b.x1 + 2, b.y1 - 3, 29);
-      ctx.fillStyle = '#0d0f12';
-      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x + 1, rfLabel.y + 1);
-      ctx.fillStyle = '#ea80fc';
-      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x, rfLabel.y);
+      // 4. Sauberes Namensschild mittig ueber dem Veredler (inkl. Fortschrittsbalken)
+      const rfLabel = toScreen(b.cx, b.y1 - 4, 34);
+      WR.drawBuildingBadge(ctx, rfLabel.x, rfLabel.y, `VERED · S:${rf.stoneInput} | St:${rf.dustQueue.length}`, {
+        color: '#ea80fc',
+        borderColor: 'rgba(234, 128, 252, 0.42)',
+        fontSize: 11,
+        align: 'center',
+        progress: isWorking ? rf.progress : null,
+        progressColor: '#ea80fc'
+      });
 
       // 5. Inputs (Stein oben links, Erzstaub unten links) & veredelte Bloecke rechts — exakte Positionen
       for (let i = 0; i < Math.min(4, rf.stoneInput); i++) {
@@ -775,26 +834,12 @@ Game.WorldRenderer = {
         const lvl = Math.floor(i / 8);
         drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, bDef.front, bDef.top, bType);
       }
-
-      // 6. Fortschrittsbalken
-      if (isWorking) {
-        const barPos = toScreen(b.cx - 24, b.y1, 37);
-        ctx.fillStyle = '#0d0f12';
-        ctx.fillRect(barPos.x, barPos.y, 48, 7);
-        ctx.fillStyle = '#ea80fc';
-        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, rf.progress), 5);
-      }
     }
-
-    ctx.restore();
   },
 
   drawMasonStations(ctx, s, rawDef, stoneDef, WR) {
     const { drawBox, toScreen } = Game.Projection;
     const { YSCALE } = Game.Config;
-
-    ctx.save();
-    ctx.font = 'bold 10px sans-serif';
 
     for (const st of s.masonStations) {
       const b = Game.World.getStationBounds(st);
@@ -849,12 +894,16 @@ Game.WorldRenderer = {
       ctx.fill();
       ctx.restore();
 
-      // 4. Kompaktes Label ueber dem Steinmetz
-      const msLabel = toScreen(b.x1 + 2, b.y1 - 3, 29);
-      ctx.fillStyle = '#0d0f12';
-      ctx.fillText(`METZ (${st.rawInput}→${st.cutStored})`, msLabel.x + 1, msLabel.y + 1);
-      ctx.fillStyle = '#ffd54f';
-      ctx.fillText(`METZ (${st.rawInput}→${st.cutStored})`, msLabel.x, msLabel.y);
+      // 4. Sauberes Namensschild mittig ueber dem Steinmetz (inkl. Fortschrittsbalken)
+      const msLabel = toScreen(b.cx, b.y1 - 4, 31);
+      WR.drawBuildingBadge(ctx, msLabel.x, msLabel.y, `STEINMETZ · ${st.rawInput} → ${st.cutStored}`, {
+        color: '#ffd54f',
+        borderColor: 'rgba(255, 213, 79, 0.42)',
+        fontSize: 11,
+        align: 'center',
+        progress: isWorking ? st.progress : null,
+        progressColor: '#ffd54f'
+      });
 
       // 5. Rohstein-Input (links) & geschnittene Steine (rechts) — exakte Positionen
       for (let i = 0; i < st.rawInput; i++) {
@@ -870,18 +919,7 @@ Game.WorldRenderer = {
         const lvl = Math.floor(i / 8);
         drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, stoneDef.front, stoneDef.top, 'STONE');
       }
-
-      // 6. Fortschrittsbalken
-      if (isWorking) {
-        const barPos = toScreen(b.cx - 24, b.y1, 36);
-        ctx.fillStyle = '#0d0f12';
-        ctx.fillRect(barPos.x, barPos.y, 48, 7);
-        ctx.fillStyle = '#ffd54f';
-        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, st.progress), 5);
-      }
     }
-
-    ctx.restore();
   },
 
   drawStagingPallet(ctx, s, stoneDef, BLOCK_TYPES, WR) {
@@ -1043,7 +1081,7 @@ Game.WorldRenderer = {
       drawBox(ctx, lx - 1, ly - 1, railH, 22, 40, 3.5, '#37474f', '#78909c');
       drawBox(ctx, lx + 3, ly + 12, railH + 3.5, 14, 14, 4.5, '#4e342e', '#ffd54f');
 
-      // Fahrende Lastenaufzug-Plattform mit Holzbohlen & Sicherheitsgeländer
+      // Fahrende Lastenaufzug-Plattform mit Holzbohlen & Sicherheitsgelaender
       const platZ = 8 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(10, topZ - 6);
       drawBox(ctx, lx + 2, ly + 2, platZ, 19, 34, 3.5, '#01579b', '#4fc3f7');
       drawBox(ctx, lx + 4, ly + 4, platZ + 3.5, 15, 30, 1, '#5d4037', '#a1887f');
@@ -1119,12 +1157,13 @@ Game.WorldRenderer = {
         drawBox(ctx, swx, swy, z0 + levelH - 3, sw, sd, 3, '#a1887f', '#ffe082');
       }
 
-      const scLabel = toScreen(swx + 2, swy - 3, scaffoldLvl * levelH + 4);
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillStyle = '#111';
-      ctx.fillText(`GERÜST ST.${scaffoldLvl}`, scLabel.x + 1, scLabel.y + 1);
-      ctx.fillStyle = '#ffd54f';
-      ctx.fillText(`GERÜST ST.${scaffoldLvl}`, scLabel.x, scLabel.y);
+      const scLabel = toScreen(swx + sw / 2, swy - 3, scaffoldLvl * levelH + 6);
+      WR.drawBuildingBadge(ctx, scLabel.x, scLabel.y, `GERÜST · STUFE ${scaffoldLvl}`, {
+        color: '#ffd54f',
+        borderColor: 'rgba(255, 213, 79, 0.42)',
+        fontSize: 11,
+        align: 'center'
+      });
     }
 
     // Bau-Vorschau auf dem Raster
@@ -1260,18 +1299,22 @@ Game.WorldRenderer = {
     if (!hasScaffold) {
       const reqLvl = Math.max(1, s.floor - 1);
       const warnPos = toScreen(tx + 4 * bs, ty + 4 * bs, baseZ + 6);
+      const wx = Math.round(warnPos.x);
+      const wy = Math.round(warnPos.y);
       ctx.save();
-      ctx.fillStyle = 'rgba(24, 32, 36, 0.88)';
+      ctx.fillStyle = 'rgba(13, 17, 23, 0.9)';
       ctx.strokeStyle = '#ff9800';
-      ctx.lineWidth = 2;
-      ctx.fillRect(warnPos.x - 94, warnPos.y - 20, 188, 38);
-      ctx.strokeRect(warnPos.x - 94, warnPos.y - 20, 188, 38);
-      ctx.font = 'bold 11px sans-serif';
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(wx - 96, wy - 21, 192, 42);
+      ctx.strokeRect(wx - 96, wy - 21, 192, 42);
+      ctx.font = `700 11px ${WR.UI_FONT_FAMILY}`;
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = '#ffd54f';
-      ctx.fillText(`EBENE ${s.floor} GESPERRT`, warnPos.x, warnPos.y - 4);
+      ctx.fillText(`EBENE ${s.floor} GESPERRT`, wx, wy - 7);
+      ctx.font = `500 11px ${WR.UI_FONT_FAMILY}`;
       ctx.fillStyle = '#eceff1';
-      ctx.fillText(`Gerüst Stufe ${reqLvl} (2×1) nötig`, warnPos.x, warnPos.y + 11);
+      ctx.fillText(`Gerüst Stufe ${reqLvl} (2×1) nötig`, wx, wy + 9);
       ctx.restore();
     }
   }
