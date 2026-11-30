@@ -64,30 +64,26 @@ Game.EntityRenderer = {
     ctx.scale(faceDir * 1.12, 1.12);
     ctx.translate(0, -bob);
 
-    // 1. Kleine, niedliche Pfuetchen unter dem Bauch (wie im Referenz-Igel)
+    // 1. Kleine, niedliche Pfoetchen unter dem Bauch
     ctx.lineWidth = 1.7;
     ctx.strokeStyle = outline;
 
-    // Hinteres Pfoetchen
     ctx.fillStyle = pal.faceShade;
     ctx.beginPath();
     ctx.roundRect(-6.5 - step, -3.2, 4.6, 4.6, 2.0);
     ctx.fill();
     ctx.stroke();
 
-    // Vorderes Pfoetchen
     ctx.fillStyle = pal.faceMain;
     ctx.beginPath();
     ctx.roundRect(2.0 + step, -3.2, 4.6, 4.6, 2.0);
     ctx.fill();
     ctx.stroke();
 
-    // 2. Kompakter, runder Igel-Koerper & Stachelkuppel (hohe, dichte Silhouette statt flach)
+    // 2. Kompakter, runder Igel-Koerper & Stachelkuppel
     const drawOuterSpikes = () => {
       ctx.beginPath();
-      // Flache Bauchlinie unten
       ctx.moveTo(-11.5, -3.2);
-      // Dichte, gleichmaessig gefaecherte Stacheln rund um Ruecken und Oberkopf
       ctx.lineTo(-15.5, -5.5);
       ctx.lineTo(-12.2, -8.2);
       ctx.lineTo(-16.5, -11.2);
@@ -102,7 +98,6 @@ Game.EntityRenderer = {
       ctx.lineTo(2.8, -23.2);
       ctx.lineTo(6.2, -24.4);
       ctx.lineTo(6.8, -20.2);
-      // Uebergang zur Stirn & Schnauze
       ctx.quadraticCurveTo(10.5, -18.5, 12.2, -13.5);
       ctx.quadraticCurveTo(15.2, -11.8, 16.4, -9.8);
       ctx.quadraticCurveTo(15.6, -5.2, 10.5, -3.6);
@@ -114,14 +109,11 @@ Game.EntityRenderer = {
     drawOuterSpikes();
     ctx.fill();
 
-    // Zweifarbige Stachelspitzen & Rueckenschatten innerhalb der Stachelkuppel
     ctx.save();
     ctx.clip();
-    // Dunkler Basisschatten unten am Ruecken
     ctx.fillStyle = pal.quillDark;
     ctx.fillRect(-18, -11, 26, 10);
 
-    // Helle, cremefarbene Stachelspitzen wie im Referenzspiel
     ctx.fillStyle = pal.quillTip;
     ctx.beginPath();
     ctx.moveTo(-16.5, -5.5);
@@ -143,13 +135,12 @@ Game.EntityRenderer = {
     ctx.fill();
     ctx.restore();
 
-    // Saubere Aussenkontur
     ctx.lineWidth = 1.9;
     ctx.strokeStyle = outline;
     drawOuterSpikes();
     ctx.stroke();
 
-    // 3. Innere zweite Stachelreihe fuer plastische Tiefe
+    // 3. Innere zweite Stachelreihe
     ctx.fillStyle = pal.quillMid;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -169,7 +160,7 @@ Game.EntityRenderer = {
     ctx.fill();
     ctx.stroke();
 
-    // 4. Rundes, freundliches Gesicht & kurze Stupsschnauze (hoher Kopf, keine lange Rattenschnauze)
+    // 4. Rundes Gesicht & Stupsschnauze
     const drawFace = () => {
       ctx.beginPath();
       ctx.moveTo(2.6, -18.2);
@@ -185,7 +176,6 @@ Game.EntityRenderer = {
     drawFace();
     ctx.fill();
 
-    // Sanfter Wangen- und Kinnschatten
     ctx.save();
     ctx.clip();
     ctx.fillStyle = pal.faceShade;
@@ -197,7 +187,7 @@ Game.EntityRenderer = {
     drawFace();
     ctx.stroke();
 
-    // 5. Zwei kleine Farb-Spangen oben am Stirnansatz (exakt wie beim Referenz-Igel)
+    // 5. Zwei kleine Farb-Spangen oben am Stirnansatz
     ctx.lineWidth = 1.3;
     ctx.fillStyle = pal.pinA;
     ctx.beginPath();
@@ -223,7 +213,7 @@ Game.EntityRenderer = {
     ctx.arc(1.4, -14.5, 1.2, 0, Math.PI * 2);
     ctx.fill();
 
-    // 7. Grosses, klares Auge mit weissem Glanzpunkt
+    // 7. Auge mit Glanzpunkt
     ctx.fillStyle = outline;
     ctx.beginPath();
     ctx.ellipse(8.2, -12.2, 1.8, 2.3, 0, 0, Math.PI * 2);
@@ -240,7 +230,7 @@ Game.EntityRenderer = {
     ctx.arc(9.8, -8.3, 2.4, 0.12 * Math.PI, 0.78 * Math.PI);
     ctx.stroke();
 
-    // 9. Kleine schwarze Stupsnase an der Schnauzenspitze
+    // 9. Kleine schwarze Stupsnase
     ctx.fillStyle = outline;
     ctx.beginPath();
     ctx.arc(16.2, -9.8, 1.9, 0, Math.PI * 2);
@@ -252,25 +242,30 @@ Game.EntityRenderer = {
 
     ctx.restore();
 
-    // Getragene Items sauber ueber den Stacheln stapeln (Rohstein, Erz-Block, Staub-Korb, polierter/edler Block)
+    // Getragene Items sauber ueber den Stacheln stapeln (mit Vorschlag-5 Block-Details)
     if (!Array.isArray(carryItems)) return;
+    const rawDef = Game.Config.BLOCK_TYPES.RAW || { front: '#62757f', top: '#8c9ea8' };
     for (let i = 0; i < carryItems.length; i++) {
       const it = carryItems[i];
-      let cFront = '#607d8b';
-      let cTop = '#b0bec5';
+      let cFront = rawDef.front;
+      let cTop = rawDef.top;
+      let bType = 'RAW';
       let w = 20;
       let h = 12;
 
       if (it.kind === 'PLACEABLE_BLOCK') {
-        const bDef = Game.Economy.getBlockDef(it.blockType || 'STONE');
+        bType = it.blockType || 'STONE';
+        const bDef = Game.Economy.getBlockDef(bType);
         cFront = bDef.front;
         cTop = bDef.top;
       } else if (it.kind === 'ORE_BLOCK') {
+        bType = it.mat || null;
         const mDef = Game.Config.MINES[it.mat];
-        cFront = mDef ? mDef.front : '#607d8b';
-        cTop = mDef ? mDef.top : '#b0bec5';
+        cFront = mDef ? mDef.front : rawDef.front;
+        cTop = mDef ? mDef.top : rawDef.top;
         w = 18;
       } else if (it.kind === 'DUST_BASKET') {
+        bType = null;
         const mDef = Game.Config.MINES[it.mat];
         cFront = '#6d4c41';
         cTop = mDef ? mDef.dust : '#ffffff';
@@ -278,7 +273,7 @@ Game.EntityRenderer = {
         h = 10;
       }
 
-      drawBox(ctx, wx - w / 2, wy - w / 2, wz + 26 + i * 13, w, w, h, cFront, cTop);
+      drawBox(ctx, wx - w / 2, wy - w / 2, wz + 26 + i * 13, w, w, h, cFront, cTop, bType);
     }
   },
 

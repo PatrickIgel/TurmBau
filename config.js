@@ -129,13 +129,13 @@ Game.Config = {
     }
   ],
   BLOCK_TYPES: {
-    RAW:     { id: 'RAW',     name: 'Rohstein',        front: '#78909c', top: '#b0bec5', val: 1,   weight: 1.0 },
-    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 2,   weight: 1.0 },
+    RAW:     { id: 'RAW',     name: 'Rohstein',        front: '#62757f', top: '#8c9ea8', val: 1,   weight: 1.0 },
+    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d99b52', top: '#f5c784', val: 2,   weight: 1.0 },
     LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4,   weight: 1.3 },
-    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#b87333', top: '#e0a96d', val: 8,   weight: 1.7 },
-    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#90a4ae', top: '#e1f5fe', val: 16,  weight: 2.2 },
-    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 32,  weight: 3.0 },
-    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 64,  weight: 4.0 }
+    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#9e6231', top: '#d18e54', val: 8,   weight: 1.7 },
+    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#7b8d99', top: '#c7d5e0', val: 16,  weight: 2.2 },
+    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#f5a614', top: '#ffe066', val: 32,  weight: 3.0 },
+    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#0097a7', top: '#64f5ff', val: 64,  weight: 4.0 }
   },
   MINES: {
     LIME: {
@@ -145,7 +145,7 @@ Game.Config = {
       unlockCost: 100,
       wx: 205,
       wy: 6,
-      front: '#b0bec5',
+      front: '#cfd8dc',
       top: '#eceff1',
       dust: '#ffffff',
       blockType: 'LIME'
@@ -157,9 +157,9 @@ Game.Config = {
       unlockCost: 1000,
       wx: 315,
       wy: 6,
-      front: '#8d5524',
-      top: '#d49a6a',
-      dust: '#e0a96d',
+      front: '#9e6231',
+      top: '#d18e54',
+      dust: '#e6b07e',
       blockType: 'BRONZE'
     },
     SILVER: {
@@ -169,8 +169,8 @@ Game.Config = {
       unlockCost: 5000,
       wx: 425,
       wy: 6,
-      front: '#78909c',
-      top: '#cfd8dc',
+      front: '#7b8d99',
+      top: '#c7d5e0',
       dust: '#e1f5fe',
       blockType: 'SILVER'
     },
@@ -181,9 +181,9 @@ Game.Config = {
       unlockCost: 10000,
       wx: 535,
       wy: 6,
-      front: '#ff8f00',
-      top: '#ffd54f',
-      dust: '#ffe082',
+      front: '#f5a614',
+      top: '#ffe066',
+      dust: '#fff099',
       blockType: 'GOLD'
     },
     DIAMOND: {
@@ -193,9 +193,9 @@ Game.Config = {
       unlockCost: 100000,
       wx: 645,
       wy: 6,
-      front: '#00838f',
-      top: '#4dd0e1',
-      dust: '#84ffff',
+      front: '#0097a7',
+      top: '#64f5ff',
+      dust: '#9effff',
       blockType: 'DIAMOND'
     }
   },
@@ -313,13 +313,13 @@ Game.Config = {
     }
   },
   SORTER_MATERIALS: [
-    { key: 'RAW',     label: 'Rohstein',        color: '#b0bec5' },
-    { key: 'STONE',   label: 'Polierter Stein', color: '#f5d293' },
+    { key: 'RAW',     label: 'Rohstein',        color: '#8c9ea8' },
+    { key: 'STONE',   label: 'Polierter Stein', color: '#f5c784' },
     { key: 'LIME',    label: 'Kalk',            color: '#eceff1' },
-    { key: 'BRONZE',  label: 'Bronze',          color: '#e0a96d' },
-    { key: 'SILVER',  label: 'Silber',          color: '#e1f5fe' },
-    { key: 'GOLD',    label: 'Gold',            color: '#ffe082' },
-    { key: 'DIAMOND', label: 'Diamant',         color: '#84ffff' }
+    { key: 'BRONZE',  label: 'Bronze',          color: '#d18e54' },
+    { key: 'SILVER',  label: 'Silber',          color: '#c7d5e0' },
+    { key: 'GOLD',    label: 'Gold',            color: '#ffe066' },
+    { key: 'DIAMOND', label: 'Diamant',         color: '#64f5ff' }
   ],
   HOTBAR_SLOTS: 4,
   TOWER: {

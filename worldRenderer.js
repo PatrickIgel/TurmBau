@@ -1,28 +1,33 @@
 window.Game = window.Game || {};
 
 Game.WorldRenderer = {
-  getItemColors(item) {
+  getItemVisuals(item) {
     const { BLOCK_TYPES, MINES } = Game.Config;
     const stoneDef = BLOCK_TYPES.STONE;
-    if (!item) return { front: '#607d8b', top: '#b0bec5' };
+    if (!item) return { front: '#62757f', top: '#8c9ea8', blockType: 'RAW' };
 
     if (item.kind === 'RAW') {
-      const rawDef = BLOCK_TYPES.RAW || { front: '#78909c', top: '#b0bec5' };
-      return { front: rawDef.front, top: rawDef.top };
+      const rawDef = BLOCK_TYPES.RAW || { front: '#62757f', top: '#8c9ea8' };
+      return { front: rawDef.front, top: rawDef.top, blockType: 'RAW' };
     }
     if (item.kind === 'PLACEABLE_BLOCK') {
-      const bDef = BLOCK_TYPES[item.blockType] || stoneDef;
-      return { front: bDef.front, top: bDef.top };
+      const bType = item.blockType || 'STONE';
+      const bDef = BLOCK_TYPES[bType] || stoneDef;
+      return { front: bDef.front, top: bDef.top, blockType: bType };
     }
     if (item.kind === 'ORE_BLOCK') {
       const mDef = MINES[item.mat];
-      return { front: mDef ? mDef.front : '#607d8b', top: mDef ? mDef.top : '#b0bec5' };
+      return {
+        front: mDef ? mDef.front : '#62757f',
+        top: mDef ? mDef.top : '#8c9ea8',
+        blockType: item.mat || null
+      };
     }
     if (item.kind === 'DUST_BASKET') {
       const mDef = MINES[item.mat];
-      return { front: '#6d4c41', top: mDef ? mDef.dust : '#ffffff' };
+      return { front: '#6d4c41', top: mDef ? mDef.dust : '#ffffff', blockType: null };
     }
-    return { front: '#607d8b', top: '#b0bec5' };
+    return { front: '#62757f', top: '#8c9ea8', blockType: null };
   },
 
   drawDirectionArrow(ctx, cx, cy, dir, color = '#ffd54f') {
@@ -98,6 +103,7 @@ Game.WorldRenderer = {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
     const s = Game.State.data;
+    const rawDef = BLOCK_TYPES.RAW;
     const stoneDef = BLOCK_TYPES.STONE;
 
     ctx.fillStyle = '#7cb342';
@@ -109,7 +115,7 @@ Game.WorldRenderer = {
       const col = i % 2;
       const row = Math.floor((i % 24) / 2);
       const lvl = Math.floor(i / 24);
-      drawBox(ctx, 84 + col * 24, 54 + row * 38, lvl * 12, 20, 20, 11, '#607d8b', '#b0bec5');
+      drawBox(ctx, 84 + col * 24, 54 + row * 38, lvl * 12, 20, 20, 11, rawDef.front, rawDef.top, 'RAW');
     }
 
     // 2. Quadratisches Boden-Raster & Wege (ab Reihe 2)
@@ -157,8 +163,8 @@ Game.WorldRenderer = {
           const offset = (cv.progress - 0.5) * (TILE * 0.7);
           const ix = wx + TILE / 2 + dx * offset - 6;
           const iy = wy + TILE / 2 + dy * offset - 6;
-          const cols = this.getItemColors(cv.item);
-          drawBox(ctx, ix, iy, 4, 12, 12, 8, cols.front, cols.top);
+          const vis = this.getItemVisuals(cv.item);
+          drawBox(ctx, ix, iy, 4, 12, 12, 8, vis.front, vis.top, vis.blockType);
         }
       } else {
         // 4-Wege-Kreuzung oder Sortier-Kreuzung
@@ -220,8 +226,8 @@ Game.WorldRenderer = {
             ix += tdx * frac;
             iy += tdy * frac;
           }
-          const cols = this.getItemColors(cv.item);
-          drawBox(ctx, ix, iy, 5, 12, 12, 8, cols.front, cols.top);
+          const vis = this.getItemVisuals(cv.item);
+          drawBox(ctx, ix, iy, 5, 12, 12, 8, vis.front, vis.top, vis.blockType);
         }
       }
     }
@@ -234,11 +240,11 @@ Game.WorldRenderer = {
 
       for (let i = 0; i < cr.items.length; i++) {
         const item = cr.items[i];
-        const cols = this.getItemColors(item);
+        const vis = this.getItemVisuals(item);
         const ic = i % 2;
         const ir = Math.floor((i % 4) / 2);
         const lvl = Math.floor(i / 4);
-        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9 + lvl * 5, 8, 8, 5, cols.front, cols.top);
+        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9 + lvl * 5, 8, 8, 5, vis.front, vis.top, vis.blockType);
       }
     }
 
@@ -250,7 +256,7 @@ Game.WorldRenderer = {
       const frontCol = unlocked ? def.front : '#37474f';
       const topCol = unlocked ? def.top : '#546e7a';
 
-      drawBox(ctx, def.wx, def.wy, 0, 75, 32, 24, frontCol, topCol);
+      drawBox(ctx, def.wx, def.wy, 0, 75, 32, 24, frontCol, topCol, unlocked ? def.blockType : null);
 
       const labelPos = toScreen(def.wx + 4, def.wy - 4, 26);
       ctx.fillStyle = '#111';
@@ -262,7 +268,7 @@ Game.WorldRenderer = {
         for (let i = 0; i < mState.stored; i++) {
           const col = i % 5;
           const lvl = Math.floor(i / 5);
-          drawBox(ctx, def.wx + 5 + col * 13, def.wy + 33, lvl * 8, 11, 11, 7, def.front, def.top);
+          drawBox(ctx, def.wx + 5 + col * 13, def.wy + 33, lvl * 8, 11, 11, 7, def.front, def.top, def.blockType);
         }
       }
     }
@@ -335,11 +341,12 @@ Game.WorldRenderer = {
       ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x, crLabel.y);
 
       for (let i = 0; i < cr.oreQueue.length; i++) {
-        const mDef = MINES[cr.oreQueue[i]];
+        const matKey = cr.oreQueue[i];
+        const mDef = MINES[matKey];
         const col = i % 2;
         const row = Math.floor((i % 8) / 2);
         const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, mDef ? mDef.front : '#607d8b', mDef ? mDef.top : '#b0bec5');
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, mDef ? mDef.front : '#62757f', mDef ? mDef.top : '#8c9ea8', matKey);
       }
 
       for (let i = 0; i < cr.dustStored.length; i++) {
@@ -375,7 +382,7 @@ Game.WorldRenderer = {
       for (let i = 0; i < Math.min(4, rf.stoneInput); i++) {
         const col = i % 2;
         const row = Math.floor(i / 2);
-        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 13, 8, 9, 9, 7, stoneDef.front, stoneDef.top);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 13, 8, 9, 9, 7, stoneDef.front, stoneDef.top, 'STONE');
       }
       for (let i = 0; i < Math.min(4, rf.dustQueue.length); i++) {
         const mDef = MINES[rf.dustQueue[i]];
@@ -385,11 +392,12 @@ Game.WorldRenderer = {
       }
 
       for (let i = 0; i < rf.refinedStored.length; i++) {
-        const bDef = BLOCK_TYPES[rf.refinedStored[i]] || stoneDef;
+        const bType = rf.refinedStored[i];
+        const bDef = BLOCK_TYPES[bType] || stoneDef;
         const col = i % 2;
         const row = Math.floor((i % 8) / 2);
         const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, bDef.front, bDef.top);
+        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, bDef.front, bDef.top, bType);
       }
 
       if (rf.progress > 0) {
@@ -412,14 +420,14 @@ Game.WorldRenderer = {
         const col = i % 2;
         const row = Math.floor((i % 8) / 2);
         const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.x1 + 3 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, '#607d8b', '#b0bec5');
+        drawBox(ctx, b.x1 + 3 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, rawDef.front, rawDef.top, 'RAW');
       }
 
       for (let i = 0; i < st.cutStored; i++) {
         const col = i % 2;
         const row = Math.floor((i % 8) / 2);
         const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, stoneDef.front, stoneDef.top);
+        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, stoneDef.front, stoneDef.top, 'STONE');
       }
 
       if (st.progress > 0) {
@@ -484,7 +492,7 @@ Game.WorldRenderer = {
       const col = i % 2;
       const row = Math.floor((i % 18) / 2);
       const lvl = Math.floor(i / 18);
-      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, bDef.front, bDef.top);
+      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, bDef.front, bDef.top, bType);
     }
 
     // 10. Quadratischer 8x8 Turm / Baugruppe (Rechts)
@@ -587,7 +595,7 @@ Game.WorldRenderer = {
         const placedType = s.tower.grid[idx];
         if (placedType) {
           const bDef = BLOCK_TYPES[placedType] || stoneDef;
-          drawBox(ctx, bx, by, baseZ, bs, bs, bh, bDef.front, bDef.top);
+          drawBox(ctx, bx, by, baseZ, bs, bs, bh, bDef.front, bDef.top, placedType);
         } else {
           const sp = toScreen(bx, by, baseZ);
           ctx.strokeStyle = hasScaffold ? 'rgba(255, 255, 255, 0.35)' : 'rgba(229, 57, 53, 0.45)';
@@ -624,7 +632,5 @@ Game.WorldRenderer = {
       ctx.fillText(`Gerüst Stufe ${reqLvl} (2×1) nötig`, warnPos.x, warnPos.y + 11);
       ctx.restore();
     }
-
-
   }
 };
