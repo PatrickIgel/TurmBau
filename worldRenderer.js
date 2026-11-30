@@ -547,6 +547,513 @@ Game.WorldRenderer = {
     }
   },
 
+  drawStationBase(ctx, b, opts) {
+    const { OX, OY, YSCALE } = Game.Config;
+    const { drawBox } = Game.Projection;
+    const {
+      plinthFront, plinthTop,
+      deckFront, deckTop,
+      trayFront, trayTop,
+      postFront, postTop,
+      trimTop
+    } = opts;
+
+    // 1. Subtiler 2.5D-Bodenschatten unter der 3x3 Werkstation
+    ctx.fillStyle = 'rgba(13, 15, 18, 0.24)';
+    ctx.fillRect(OX + b.x1 - 2, OY + (b.y1 + 2) * YSCALE, b.size + 4, b.size * YSCALE);
+
+    // 2. Gestufter Schiefer-/Stein-Fundamentsockel (z = 0..4)
+    drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 4, plinthFront, plinthTop);
+
+    // 3. Arbeitsplattform mit umlaufendem Grubenholz-Rahmen (z = 4..8)
+    drawBox(ctx, b.x1 + 1, b.y1 + 1, 4, b.size - 2, b.size - 2, 4, deckFront, deckTop);
+
+    // 4. Vertiefte Ablageflaechen links (Input) & rechts (Output) auf exakt z = 8
+    const bayW = 24;
+    const bayH = b.size - 10;
+    drawBox(ctx, b.x1 + 2, b.y1 + 5, 7.2, bayW, bayH, 0.8, trayFront, trayTop);
+    drawBox(ctx, b.x2 - 2 - bayW, b.y1 + 5, 7.2, bayW, bayH, 0.8, trayFront, trayTop);
+
+    // 5. Vier verstaerkte Eckpfosten mit Metallkappen (z = 0..11)
+    const pW = 5;
+    drawBox(ctx, b.x1, b.y1, 0, pW, pW, 11, postFront, postTop);
+    drawBox(ctx, b.x2 - pW, b.y1, 0, pW, pW, 11, postFront, postTop);
+    drawBox(ctx, b.x1, b.y2 - pW, 0, pW, pW, 11, postFront, postTop);
+    drawBox(ctx, b.x2 - pW, b.y2 - pW, 0, pW, pW, 11, postFront, postTop);
+    // Metallbeschlaege auf den Eckpfosten
+    drawBox(ctx, b.x1 + 0.5, b.y1 + 0.5, 11, pW - 1, pW - 1, 1.5, '#263238', trimTop);
+    drawBox(ctx, b.x2 - pW + 0.5, b.y1 + 0.5, 11, pW - 1, pW - 1, 1.5, '#263238', trimTop);
+    drawBox(ctx, b.x1 + 0.5, b.y2 - pW + 0.5, 11, pW - 1, pW - 1, 1.5, '#263238', trimTop);
+    drawBox(ctx, b.x2 - pW + 0.5, b.y2 - pW + 0.5, 11, pW - 1, pW - 1, 1.5, '#263238', trimTop);
+  },
+
+  drawCrusherStations(ctx, s, MINES, WR) {
+    const { drawBox, toScreen } = Game.Projection;
+    const { YSCALE } = Game.Config;
+
+    ctx.save();
+    ctx.font = 'bold 10px sans-serif';
+
+    for (const cr of s.crusherStations) {
+      const b = Game.World.getStationBounds(cr);
+      const isWorking = cr.progress > 0;
+
+      // 1. 2.5D-Schiefer- & Grubenholz-Fundament
+      WR.drawStationBase(ctx, b, {
+        plinthFront: '#1c2529',
+        plinthTop: '#37474f',
+        deckFront: '#263238',
+        deckTop: '#455a64',
+        trayFront: '#161d20',
+        trayTop: '#2c393f',
+        postFront: '#4e342e',
+        postTop: '#795548',
+        trimTop: '#80deea'
+      });
+
+      // 2. Anschluesse (IN / OUT)
+      WR.drawStationPorts(ctx, cr, false);
+
+      // 3. Zentraler Backenbrecher / Walzwerk (x: b.cx - 10 .. b.cx + 10, z >= 8)
+      const coreX = b.cx - 10;
+      const coreY = b.y1 + 12;
+      const coreW = 20;
+      const coreD = b.size - 24;
+
+      // Schwerer Gusseisen-Maschinenblock (z = 8..19)
+      drawBox(ctx, coreX, coreY, 8, coreW, coreD, 11, '#1c2529', '#37474f');
+      // Grubenholz-Quertraeger oben auf dem Rahmen (z = 19..22)
+      drawBox(ctx, coreX - 1, coreY + 2, 19, coreW + 2, 4, 3, '#4e342e', '#795548');
+      drawBox(ctx, coreX - 1, coreY + coreD - 6, 19, coreW + 2, 4, 3, '#4e342e', '#795548');
+
+      // Zwei gegenlaeufige Brecherwalzen im Inneren (animiert bei Aktivitaet)
+      const jitter = isWorking ? Math.sin(cr.progress * Math.PI * 10) * 1.1 : 0;
+      drawBox(ctx, coreX + 3 + jitter, coreY + 7, 18, 5.5, coreD - 14, 5, '#37474f', '#90a4ae');
+      drawBox(ctx, coreX + 11.5 - jitter, coreY + 7, 5.5, coreD - 14, 5, '#37474f', '#cfd8dc');
+
+      // Oberer Einfuelltrichter mit Cyan-Stahlrand (z = 22..27)
+      drawBox(ctx, coreX + 2, coreY + 9, 22, coreW - 4, coreD - 18, 5, '#263238', '#80deea');
+      drawBox(ctx, coreX + 5, coreY + 12, 26.2, coreW - 10, coreD - 24, 1, '#0d0f12', '#1c2529');
+
+      // Seitliches Antriebs-Schwungrad an der Vorderseite des Brechers
+      const wheelPos = toScreen(b.cx, coreY + coreD, 13.5);
+      ctx.save();
+      ctx.fillStyle = '#263238';
+      ctx.strokeStyle = isWorking ? '#80deea' : '#90a4ae';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(wheelPos.x, wheelPos.y, 5.5, 5.5 * YSCALE + 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // 4. Label
+      const crLabel = toScreen(b.x1 + 2, b.y1 - 3, 28);
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x + 1, crLabel.y + 1);
+      ctx.fillStyle = '#80deea';
+      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x, crLabel.y);
+
+      // 5. Erz-Warteschlange (links) & Staub-Ausgabe (rechts) — exakte Positionen
+      for (let i = 0; i < cr.oreQueue.length; i++) {
+        const matKey = cr.oreQueue[i];
+        const mDef = MINES[matKey];
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, mDef ? mDef.front : '#62757f', mDef ? mDef.top : '#8c9ea8', matKey);
+      }
+
+      for (let i = 0; i < cr.dustStored.length; i++) {
+        const mDef = MINES[cr.dustStored[i]];
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
+      }
+
+      // 6. Fortschrittsbalken
+      if (isWorking) {
+        const barPos = toScreen(b.cx - 24, b.y1, 35);
+        ctx.fillStyle = '#0d0f12';
+        ctx.fillRect(barPos.x, barPos.y, 48, 7);
+        ctx.fillStyle = '#80deea';
+        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, cr.progress), 5);
+      }
+    }
+
+    ctx.restore();
+  },
+
+  drawRefinerStations(ctx, s, MINES, stoneDef, BLOCK_TYPES, WR) {
+    const { drawBox, toScreen } = Game.Projection;
+
+    ctx.save();
+    ctx.font = 'bold 10px sans-serif';
+
+    for (const rf of s.refinerStations) {
+      const b = Game.World.getStationBounds(rf);
+      const isWorking = rf.progress > 0;
+
+      // 1. 2.5D-Amethyst-Schiefer- & Grubenholz-Fundament
+      WR.drawStationBase(ctx, b, {
+        plinthFront: '#263238',
+        plinthTop: '#37474f',
+        deckFront: '#311b92',
+        deckTop: '#5e35b1',
+        trayFront: '#1d1054',
+        trayTop: '#39238c',
+        postFront: '#4e342e',
+        postTop: '#795548',
+        trimTop: '#ea80fc'
+      });
+
+      // Trennleiste links zwischen Stein-Ablage (oben) und Erzstaub-Ablage (unten)
+      drawBox(ctx, b.x1 + 2, b.y1 + 33, 8, 24, 2, 1.5, '#4e342e', '#8d6e63');
+
+      // 2. Anschluesse (IN / OUT)
+      WR.drawStationPorts(ctx, rf, false);
+
+      // 3. Zentraler Veredlungs-Schmelzofen & Tiegel (x: b.cx - 10 .. b.cx + 10, z >= 8)
+      const coreX = b.cx - 10;
+      const coreY = b.y1 + 12;
+      const coreW = 20;
+      const coreD = b.size - 24;
+
+      // Unterer Ofensockel aus dunklem Schiefer & Messingband (z = 8..17)
+      drawBox(ctx, coreX, coreY, 8, coreW, coreD, 9, '#311b92', '#6a1b9a');
+      drawBox(ctx, coreX - 0.5, coreY + 1, 16, coreW + 1, coreD - 2, 1.5, '#4e342e', '#ffd54f');
+
+      // Gluehende Schmelzkammer an der Vorderseite des Ofens
+      const glowTop = isWorking ? '#ffd54f' : '#ba68c8';
+      const glowFront = isWorking ? '#ff6f00' : '#4a148c';
+      drawBox(ctx, coreX + 4, coreY + coreD - 3, 10, coreW - 8, 3.5, 5, glowFront, glowTop);
+
+      // Oberer Destillations-Aufsatz / Kuppel (z = 17.5..25)
+      drawBox(ctx, coreX + 2, coreY + 4, 17.5, coreW - 4, coreD - 8, 7.5, '#4a148c', '#9c27b0');
+
+      // Messing-Schornstein / Abzugsrohr hinten links auf dem Ofen (z = 25..33)
+      drawBox(ctx, coreX + 3, coreY + 6, 25, 5, 5, 8, '#263238', '#ffd54f');
+
+      // Kleiner Funken / Dampf ueber dem Schornstein bei aktiver Veredlung
+      if (isWorking) {
+        const puffY = (rf.progress * 14) % 7;
+        const puffPos = toScreen(coreX + 5.5, coreY + 8.5, 34 + puffY);
+        ctx.save();
+        ctx.fillStyle = 'rgba(234, 128, 252, 0.75)';
+        ctx.beginPath();
+        ctx.arc(puffPos.x, puffPos.y, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 4. Label
+      const rfLabel = toScreen(b.x1 + 2, b.y1 - 3, 29);
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x + 1, rfLabel.y + 1);
+      ctx.fillStyle = '#ea80fc';
+      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x, rfLabel.y);
+
+      // 5. Inputs (Stein oben links, Erzstaub unten links) & veredelte Bloecke rechts — exakte Positionen
+      for (let i = 0; i < Math.min(4, rf.stoneInput); i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 13, 8, 9, 9, 7, stoneDef.front, stoneDef.top, 'STONE');
+      }
+      for (let i = 0; i < Math.min(4, rf.dustQueue.length); i++) {
+        const mDef = MINES[rf.dustQueue[i]];
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 36 + row * 13, 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
+      }
+
+      for (let i = 0; i < rf.refinedStored.length; i++) {
+        const bType = rf.refinedStored[i];
+        const bDef = BLOCK_TYPES[bType] || stoneDef;
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, bDef.front, bDef.top, bType);
+      }
+
+      // 6. Fortschrittsbalken
+      if (isWorking) {
+        const barPos = toScreen(b.cx - 24, b.y1, 37);
+        ctx.fillStyle = '#0d0f12';
+        ctx.fillRect(barPos.x, barPos.y, 48, 7);
+        ctx.fillStyle = '#ea80fc';
+        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, rf.progress), 5);
+      }
+    }
+
+    ctx.restore();
+  },
+
+  drawMasonStations(ctx, s, rawDef, stoneDef, WR) {
+    const { drawBox, toScreen } = Game.Projection;
+    const { YSCALE } = Game.Config;
+
+    ctx.save();
+    ctx.font = 'bold 10px sans-serif';
+
+    for (const st of s.masonStations) {
+      const b = Game.World.getStationBounds(st);
+      const isWorking = st.progress > 0;
+
+      // 1. 2.5D-Grubenholz- & Werkstein-Fundament
+      WR.drawStationBase(ctx, b, {
+        plinthFront: '#263238',
+        plinthTop: '#37474f',
+        deckFront: '#4e342e',
+        deckTop: '#795548',
+        trayFront: '#3e2723',
+        trayTop: '#5d4037',
+        postFront: '#3e2723',
+        postTop: '#8d6e63',
+        trimTop: '#ffd54f'
+      });
+
+      // 2. Anschluesse (IN / OUT)
+      WR.drawStationPorts(ctx, st, false);
+
+      // 3. Zentraler Steinmetz-Saegetisch & Galgen-Portal (x: b.cx - 9 .. b.cx + 9, z >= 8)
+      const coreX = b.cx - 9;
+      const coreY = b.y1 + 12;
+      const coreW = 18;
+      const coreD = b.size - 24;
+
+      // Massiver Werkstein-Saegetisch (z = 8..16)
+      drawBox(ctx, coreX, coreY, 8, coreW, coreD, 8, '#37474f', '#607d8b');
+      // Eisenschiene auf dem Saegetisch (z = 16..17.5)
+      drawBox(ctx, coreX + 2, coreY + 2, 16, coreW - 4, coreD - 4, 1.5, '#1c2529', '#90a4ae');
+
+      // Zwei Grubenholz-Portalstuetzen + Querbalken ueber dem Saegetisch (z = 16..27)
+      drawBox(ctx, coreX + 1, coreY + 2, 16, 4, 4, 11, '#4e342e', '#795548');
+      drawBox(ctx, coreX + coreW - 5, coreY + 2, 16, 4, 4, 11, '#4e342e', '#795548');
+      drawBox(ctx, coreX, coreY + 1, 25, coreW, 6, 3, '#5d4037', '#a1887f');
+
+      // Kreissaegeblatt aus Stahl mit Gold-Nabe im Zentrum des Tisches
+      const sawSlide = isWorking ? Math.sin(st.progress * Math.PI * 6) * 6 : 0;
+      const sawPos = toScreen(b.cx, coreY + coreD * 0.52 + sawSlide, 18.5);
+      ctx.save();
+      ctx.fillStyle = '#cfd8dc';
+      ctx.strokeStyle = '#1c2529';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(sawPos.x, sawPos.y, 2.4, 7.5 * YSCALE + 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isWorking ? '#ffd54f' : '#90a4ae';
+      ctx.beginPath();
+      ctx.arc(sawPos.x, sawPos.y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 4. Kompaktes Label ueber dem Steinmetz
+      const msLabel = toScreen(b.x1 + 2, b.y1 - 3, 29);
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillText(`METZ (${st.rawInput}→${st.cutStored})`, msLabel.x + 1, msLabel.y + 1);
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillText(`METZ (${st.rawInput}→${st.cutStored})`, msLabel.x, msLabel.y);
+
+      // 5. Rohstein-Input (links) & geschnittene Steine (rechts) — exakte Positionen
+      for (let i = 0; i < st.rawInput; i++) {
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.x1 + 3 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, rawDef.front, rawDef.top, 'RAW');
+      }
+
+      for (let i = 0; i < st.cutStored; i++) {
+        const col = i % 2;
+        const row = Math.floor((i % 8) / 2);
+        const lvl = Math.floor(i / 8);
+        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, stoneDef.front, stoneDef.top, 'STONE');
+      }
+
+      // 6. Fortschrittsbalken
+      if (isWorking) {
+        const barPos = toScreen(b.cx - 24, b.y1, 36);
+        ctx.fillStyle = '#0d0f12';
+        ctx.fillRect(barPos.x, barPos.y, 48, 7);
+        ctx.fillStyle = '#ffd54f';
+        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, st.progress), 5);
+      }
+    }
+
+    ctx.restore();
+  },
+
+  drawStagingPallet(ctx, s, stoneDef, BLOCK_TYPES, WR) {
+    const { OX, OY, YSCALE } = Game.Config;
+    const { drawBox, toScreen } = Game.Projection;
+
+    // 1. Subtiler 2.5D-Bodenschatten unter der Ablage-Palette (750, 178, 48x198)
+    ctx.fillStyle = 'rgba(13, 15, 18, 0.22)';
+    ctx.fillRect(OX + 748, OY + 179 * YSCALE, 52, 200 * YSCALE);
+
+    // 2. Grubenholz-Fundament & vertieftes Palettendeck (z = 0..5, exakt z=5 fuer Bloecke)
+    drawBox(ctx, 750, 178, 0, 48, 198, 3, '#3e2723', '#5d4037');
+    drawBox(ctx, 752, 180, 3, 44, 194, 2, '#4e342e', '#795548');
+
+    // Vier Eisen-Eckbeschlaege an der Palette
+    drawBox(ctx, 750, 178, 0, 4, 4, 6, '#263238', '#90a4ae');
+    drawBox(ctx, 794, 178, 0, 4, 4, 6, '#263238', '#90a4ae');
+    drawBox(ctx, 750, 372, 0, 4, 4, 6, '#263238', '#90a4ae');
+    drawBox(ctx, 794, 372, 0, 4, 4, 6, '#263238', '#90a4ae');
+
+    const stageInPos = toScreen(752, 277, 6);
+    WR.drawDirectionArrow(ctx, stageInPos.x, stageInPos.y, 'RIGHT', '#69f0ae');
+
+    for (let i = 0; i < s.tower.staged.length; i++) {
+      const bType = s.tower.staged[i];
+      const bDef = BLOCK_TYPES[bType] || stoneDef;
+      const col = i % 2;
+      const row = Math.floor((i % 18) / 2);
+      const lvl = Math.floor(i / 18);
+      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, bDef.front, bDef.top, bType);
+    }
+  },
+
+  drawHoist(ctx, s, tx, ty, bs, baseZ, topZ) {
+    const { drawBox, toScreen } = Game.Projection;
+    const hoistStage = Math.max(0, Math.min(3, Number(s.tower.hoistStage) || 0));
+    const hoistAnim = Number(s.tower.hoistAnim) || 0;
+
+    if (hoistStage === 0) {
+      // Stufe 0: Verstaerkte Grubenholz-Bauleiter mit Schwellenfundament & oberer Uebergangsbohle
+      const lx = tx - 14;
+      const ly = ty + 3 * bs - 2;
+      // Schwellen-Fussplatte
+      drawBox(ctx, lx - 2, ly - 2, 0, 8, 26, 2.5, '#3e2723', '#5d4037');
+      // Zwei schwere Seitenholme mit Eisenkappen
+      drawBox(ctx, lx, ly, 2.5, 3.5, 3.5, topZ + 3, '#4e342e', '#795548');
+      drawBox(ctx, lx, ly + 19, 2.5, 3.5, 3.5, topZ + 3, '#4e342e', '#795548');
+      drawBox(ctx, lx, ly, topZ + 5.5, 3.5, 3.5, 1.5, '#263238', '#90a4ae');
+      drawBox(ctx, lx, ly + 19, topZ + 5.5, 3.5, 3.5, 1.5, '#263238', '#90a4ae');
+      // Sprossen
+      for (let rz = 9; rz <= topZ; rz += 9) {
+        drawBox(ctx, lx + 0.5, ly + 3.5, rz, 2.5, 15.5, 2, '#8d6e63', '#ffe082');
+      }
+      // Obere Laufbohle zum Turmrand
+      drawBox(ctx, lx + 3, ly + 2, topZ - 1, 12, 18, 2.5, '#5d4037', '#a1887f');
+    } else if (hoistStage === 1) {
+      // Stufe 1: Grubenholz-Flaschenzug & Handwinde auf Schiefersockel
+      const px = tx - 16;
+      const py = ty + 3 * bs + 2;
+      const mastH = topZ + 24;
+
+      // Schiefer- & Holz-Ankersockel (z = 0..5)
+      drawBox(ctx, px - 3, py - 4, 0, 14, 18, 3, '#263238', '#455a64');
+      drawBox(ctx, px - 1, py - 2, 3, 10, 14, 2.5, '#3e2723', '#5d4037');
+
+      // Hauptmast & diagonaler Stuetzbalken
+      drawBox(ctx, px, py, 5.5, 6, 6, mastH - 5.5, '#4e342e', '#795548');
+      drawBox(ctx, px + 6, py + 1, 5.5, 5, 4, 13, '#5d4037', '#8d6e63');
+
+      // Seilwindentrommel am Mastfuss
+      drawBox(ctx, px - 2, py + 7, 7, 9, 6, 5, '#263238', '#ffd54f');
+
+      // Auslegerbalken mit Eisenbeschlaegen
+      drawBox(ctx, px - 1, py, mastH - 4, 26, 6, 4.5, '#5d4037', '#a1887f');
+      drawBox(ctx, px + 21, py - 0.5, mastH - 4.5, 4, 7, 5.5, '#263238', '#90a4ae');
+
+      // Umlenkrolle, Seil & Lastschlinge mit Holzpalette
+      const pulleyTop = toScreen(px + 23, py + 3, mastH - 4);
+      const hookZ = 11 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(12, topZ - 9);
+      const hookPos = toScreen(px + 23, py + 3, hookZ);
+
+      ctx.save();
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pulleyTop.x, pulleyTop.y);
+      ctx.lineTo(hookPos.x, hookPos.y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#263238';
+      ctx.strokeStyle = '#0d0f12';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(pulleyTop.x, pulleyTop.y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff9800';
+      ctx.fillRect(hookPos.x - 4.5, hookPos.y - 2, 9, 4.5);
+      ctx.strokeRect(hookPos.x - 4.5, hookPos.y - 2, 9, 4.5);
+      ctx.restore();
+    } else if (hoistStage === 2) {
+      // Stufe 2: Schwerer Schwenkkran im Eisen- & Grubenholz-Industriestil
+      const cx = tx - 20;
+      const cy = ty + 2 * bs;
+      const craneH = topZ + 34;
+
+      // Schweres Schiefer- & Stahl-Fundament mit Ballastblock (z = 0..7)
+      drawBox(ctx, cx - 5, cy - 5, 0, 17, 17, 4, '#1c2529', '#37474f');
+      drawBox(ctx, cx - 3, cy - 3, 4, 13, 13, 3, '#37474f', '#607d8b');
+      // Gegengewicht hinten am Kranfuss
+      drawBox(ctx, cx - 8, cy - 2, 7, 7, 11, 7, '#263238', '#546e7a');
+
+      // Kranmast mit Eisen- & Gold-Segmenten
+      drawBox(ctx, cx, cy, 7, 7, 7, craneH - 7, '#e65100', '#ffb300');
+      drawBox(ctx, cx - 0.5, cy - 0.5, 16, 8, 8, 2.5, '#263238', '#90a4ae');
+      drawBox(ctx, cx - 0.5, cy - 0.5, Math.max(22, craneH - 14), 8, 8, 2.5, '#263238', '#90a4ae');
+
+      // Oberer Auslegerarm mit Gegengewicht & Katzfahrwerk
+      drawBox(ctx, cx - 12, cy + 0.5, craneH - 5, 66, 6, 5, '#e65100', '#ffd54f');
+      drawBox(ctx, cx - 12, cy, craneH - 6, 9, 7, 7, '#263238', '#78909c');
+
+      const trolleyX = cx + 22 + Math.sin(hoistAnim * Math.PI * 2) * 14;
+      drawBox(ctx, trolleyX - 4, cy, craneH - 6.5, 8, 7, 2.5, '#263238', '#90a4ae');
+
+      const armPos = toScreen(trolleyX, cy + 3.5, craneH - 6.5);
+      const hookPos = toScreen(trolleyX, cy + 3.5, Math.max(12, topZ - 4));
+      ctx.save();
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(armPos.x, armPos.y);
+      ctx.lineTo(hookPos.x, hookPos.y);
+      ctx.stroke();
+
+      // Greifzange / Lasthaken
+      ctx.fillStyle = '#263238';
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 1.4;
+      ctx.fillRect(hookPos.x - 6, hookPos.y - 2.5, 12, 6.5);
+      ctx.strokeRect(hookPos.x - 6, hookPos.y - 2.5, 12, 6.5);
+      ctx.restore();
+    } else if (hoistStage === 3) {
+      // Stufe 3: Mechanischer Lastenaufzug (Schachtgeruest aus Stahl, Grubenholz & Messing-Winde)
+      const lx = tx - 22;
+      const ly = ty + 2 * bs + 8;
+      const railH = topZ + 22;
+
+      // Schiefer- & Grubenholz-Schachtfundament (z = 0..4)
+      drawBox(ctx, lx - 2, ly - 3, 0, 24, 44, 4, '#263238', '#455a64');
+
+      // Zwei vertikale Stahl-Fuehrungsschienen mit Verankerungen zum Turm
+      drawBox(ctx, lx, ly, 4, 4, 4, railH - 4, '#1c2529', '#90a4ae');
+      drawBox(ctx, lx, ly + 34, 4, 4, 4, railH - 4, '#1c2529', '#90a4ae');
+      drawBox(ctx, lx + 4, ly + 0.5, Math.max(12, railH - 12), 18, 3, 3, '#37474f', '#78909c');
+      drawBox(ctx, lx + 4, ly + 34.5, Math.max(12, railH - 12), 18, 3, 3, '#37474f', '#78909c');
+
+      // Oberes Maschinenhaus / Seiltrommel-Joch (z = railH..railH+6)
+      drawBox(ctx, lx - 1, ly - 1, railH, 22, 40, 3.5, '#37474f', '#78909c');
+      drawBox(ctx, lx + 3, ly + 12, railH + 3.5, 14, 14, 4.5, '#4e342e', '#ffd54f');
+
+      // Fahrende Lastenaufzug-Plattform mit Holzbohlen & Sicherheitsgeländer
+      const platZ = 8 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(10, topZ - 6);
+      drawBox(ctx, lx + 2, ly + 2, platZ, 19, 34, 3.5, '#01579b', '#4fc3f7');
+      drawBox(ctx, lx + 4, ly + 4, platZ + 3.5, 15, 30, 1, '#5d4037', '#a1887f');
+      // Seitliche Schutzgitter & Stirnwand
+      drawBox(ctx, lx + 2, ly + 2, platZ + 3.5, 2, 34, 8, '#e65100', '#ffd54f');
+      drawBox(ctx, lx + 2, ly + 2, platZ + 3.5, 18, 2, 7, '#263238', '#90a4ae');
+      drawBox(ctx, lx + 2, ly + 34, platZ + 3.5, 18, 2, 7, '#263238', '#90a4ae');
+    }
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
@@ -645,118 +1152,14 @@ Game.WorldRenderer = {
       }
     }
 
-    // 6. Alle 3x3 Zerkleinerungsstationen
-    ctx.font = 'bold 10px sans-serif';
-    for (const cr of s.crusherStations) {
-      const b = Game.World.getStationBounds(cr);
-      drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#263238', '#455a64');
-      WR.drawStationPorts(ctx, cr, false);
-      drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 18, '#1c2529', '#78909c');
+    // 6. Alle 3x3 Zerkleinerungsstationen im 2.5D-Schiefer- & Grubenholz-Stil
+    WR.drawCrusherStations(ctx, s, MINES, WR);
 
-      const crLabel = toScreen(b.x1 + 2, b.y1 - 3, 24);
-      ctx.fillStyle = '#111';
-      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x + 1, crLabel.y + 1);
-      ctx.fillStyle = '#80deea';
-      ctx.fillText(`ZERK (${cr.oreQueue.length})`, crLabel.x, crLabel.y);
+    // 7. Alle 3x3 Veredlungsstationen im 2.5D-Amethyst-Schiefer- & Grubenholz-Stil
+    WR.drawRefinerStations(ctx, s, MINES, stoneDef, BLOCK_TYPES, WR);
 
-      for (let i = 0; i < cr.oreQueue.length; i++) {
-        const matKey = cr.oreQueue[i];
-        const mDef = MINES[matKey];
-        const col = i % 2;
-        const row = Math.floor((i % 8) / 2);
-        const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, mDef ? mDef.front : '#62757f', mDef ? mDef.top : '#8c9ea8', matKey);
-      }
-
-      for (let i = 0; i < cr.dustStored.length; i++) {
-        const mDef = MINES[cr.dustStored[i]];
-        const col = i % 2;
-        const row = Math.floor((i % 8) / 2);
-        const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
-      }
-
-      if (cr.progress > 0) {
-        const barPos = toScreen(b.cx - 24, b.y1, 34);
-        ctx.fillStyle = '#111';
-        ctx.fillRect(barPos.x, barPos.y, 48, 7);
-        ctx.fillStyle = '#80deea';
-        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, cr.progress), 5);
-      }
-    }
-
-    // 7. Alle 3x3 Veredlungsstationen
-    for (const rf of s.refinerStations) {
-      const b = Game.World.getStationBounds(rf);
-      drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#4a148c', '#7b1fa2');
-      WR.drawStationPorts(ctx, rf, false);
-      drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 20, '#311b92', '#ba68c8');
-
-      const rfLabel = toScreen(b.x1 + 2, b.y1 - 3, 26);
-      ctx.fillStyle = '#111';
-      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x + 1, rfLabel.y + 1);
-      ctx.fillStyle = '#ea80fc';
-      ctx.fillText(`VERED (S:${rf.stoneInput}|St:${rf.dustQueue.length})`, rfLabel.x, rfLabel.y);
-
-      for (let i = 0; i < Math.min(4, rf.stoneInput); i++) {
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 7 + row * 13, 8, 9, 9, 7, stoneDef.front, stoneDef.top, 'STONE');
-      }
-      for (let i = 0; i < Math.min(4, rf.dustQueue.length); i++) {
-        const mDef = MINES[rf.dustQueue[i]];
-        const col = i % 2;
-        const row = Math.floor(i / 2);
-        drawBox(ctx, b.x1 + 3 + col * 11, b.y1 + 36 + row * 13, 8, 9, 9, 7, '#6d4c41', mDef ? mDef.dust : '#fff');
-      }
-
-      for (let i = 0; i < rf.refinedStored.length; i++) {
-        const bType = rf.refinedStored[i];
-        const bDef = BLOCK_TYPES[bType] || stoneDef;
-        const col = i % 2;
-        const row = Math.floor((i % 8) / 2);
-        const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.cx + 12 + col * 11, b.y1 + 7 + row * 16, 8 + lvl * 8, 9, 9, 7, bDef.front, bDef.top, bType);
-      }
-
-      if (rf.progress > 0) {
-        const barPos = toScreen(b.cx - 24, b.y1, 36);
-        ctx.fillStyle = '#111';
-        ctx.fillRect(barPos.x, barPos.y, 48, 7);
-        ctx.fillStyle = '#ea80fc';
-        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, rf.progress), 5);
-      }
-    }
-
-    // 8. Alle 3x3 Steinmetz-Stationen (75x75)
-    for (const st of s.masonStations) {
-      const b = Game.World.getStationBounds(st);
-      drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#5d4037', '#8d6e63');
-      WR.drawStationPorts(ctx, st, false);
-      drawBox(ctx, b.cx - 9, b.y1 + 14, 8, 18, b.size - 28, 18, '#37474f', '#90a4ae');
-
-      for (let i = 0; i < st.rawInput; i++) {
-        const col = i % 2;
-        const row = Math.floor((i % 8) / 2);
-        const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.x1 + 3 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, rawDef.front, rawDef.top, 'RAW');
-      }
-
-      for (let i = 0; i < st.cutStored; i++) {
-        const col = i % 2;
-        const row = Math.floor((i % 8) / 2);
-        const lvl = Math.floor(i / 8);
-        drawBox(ctx, b.cx + 12 + col * 12, b.y1 + 7 + row * 16, 8 + lvl * 9, 10, 10, 8, stoneDef.front, stoneDef.top, 'STONE');
-      }
-
-      if (st.progress > 0) {
-        const barPos = toScreen(b.cx - 24, b.y1, 36);
-        ctx.fillStyle = '#111';
-        ctx.fillRect(barPos.x, barPos.y, 48, 7);
-        ctx.fillStyle = '#ffd54f';
-        ctx.fillRect(barPos.x + 1, barPos.y + 1, 46 * Math.min(1, st.progress), 5);
-      }
-    }
+    // 8. Alle 3x3 Steinmetz-Stationen (75x75) im 2.5D-Grubenholz- & Werkstein-Stil
+    WR.drawMasonStations(ctx, s, rawDef, stoneDef, WR);
 
     // Hervorhebung fuer anvisiertes / betrachtetes Gebaeude oder Foerderband-Kette zum Upgraden / Verkaufen
     const upgTarget = Game.World.getLookedAtUpgradeable();
@@ -801,18 +1204,8 @@ Game.WorldRenderer = {
       }
     }
 
-    // 9. Ablage-Palette vor der Baugruppe & Vertikal-Logistik (Hebewerk Stufe 0..3)
-    drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
-    const stageInPos = toScreen(752, 277, 6);
-    WR.drawDirectionArrow(ctx, stageInPos.x, stageInPos.y, 'RIGHT', '#69f0ae');
-    for (let i = 0; i < s.tower.staged.length; i++) {
-      const bType = s.tower.staged[i];
-      const bDef = BLOCK_TYPES[bType] || stoneDef;
-      const col = i % 2;
-      const row = Math.floor((i % 18) / 2);
-      const lvl = Math.floor(i / 18);
-      drawBox(ctx, 754 + col * 21, 183 + row * 21, 5 + lvl * 10, 18, 18, 9, bDef.front, bDef.top, bType);
-    }
+    // 9. Ablage-Palette vor der Baugruppe
+    WR.drawStagingPallet(ctx, s, stoneDef, BLOCK_TYPES, WR);
 
     // 10. Quadratischer 8x8 Turm / Baugruppe (Rechts)
     const tx = TOWER.TX;
@@ -827,80 +1220,10 @@ Game.WorldRenderer = {
     }
 
     const baseZ = 6 + prevFloors * bh;
-    const hoistStage = Math.max(0, Math.min(3, Number(s.tower.hoistStage) || 0));
-    const hoistAnim = Number(s.tower.hoistAnim) || 0;
     const topZ = baseZ + bh;
 
-    // Sichtbare Evolutionsstufen der Vertikal-Logistik direkt an der Turmkante / Baugruppe
-    if (hoistStage === 0) {
-      // Stufe 0: Einfaches Holzgeruest & Leiter an der linken Turmkante
-      const lx = tx - 12;
-      const ly = ty + 3 * bs;
-      drawBox(ctx, lx, ly, 0, 3, 3, topZ + 4, '#5d4037', '#8d6e63');
-      drawBox(ctx, lx, ly + 18, 0, 3, 3, topZ + 4, '#5d4037', '#8d6e63');
-      for (let rz = 8; rz <= topZ; rz += 10) {
-        drawBox(ctx, lx, ly + 3, rz, 3, 15, 2, '#a1887f', '#ffe082');
-      }
-    } else if (hoistStage === 1) {
-      // Stufe 1: Flaschenzug (Seilwinde) an der Turmkante
-      const px = tx - 14;
-      const py = ty + 3 * bs + 6;
-      const mastH = topZ + 22;
-      drawBox(ctx, px, py, 0, 6, 6, mastH, '#4e342e', '#795548');
-      drawBox(ctx, px, py, mastH - 4, 24, 6, 4, '#4e342e', '#a1887f');
-      // Umlenkrolle & Seilzug
-      const pulleyTop = toScreen(px + 20, py + 3, mastH - 4);
-      const hookZ = 10 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(12, topZ - 8);
-      const hookPos = toScreen(px + 20, py + 3, hookZ);
-      ctx.save();
-      ctx.strokeStyle = '#ffd54f';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(pulleyTop.x, pulleyTop.y);
-      ctx.lineTo(hookPos.x, hookPos.y);
-      ctx.stroke();
-      ctx.fillStyle = '#37474f';
-      ctx.beginPath();
-      ctx.arc(pulleyTop.x, pulleyTop.y, 4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ff9800';
-      ctx.fillRect(hookPos.x - 4, hookPos.y - 2, 8, 5);
-      ctx.restore();
-    } else if (hoistStage === 2) {
-      // Stufe 2: Schwenkkran (gelber Auslegerkran direkt an der Baugruppe)
-      const cx = tx - 18;
-      const cy = ty + 2 * bs;
-      const craneH = topZ + 32;
-      drawBox(ctx, cx - 4, cy - 4, 0, 14, 14, 6, '#37474f', '#607d8b');
-      drawBox(ctx, cx, cy, 6, 6, 6, craneH - 6, '#f57f17', '#ffca28');
-      // Auslegerarm ueber dem Turm
-      drawBox(ctx, cx - 6, cy, craneH - 5, 58, 6, 5, '#f57f17', '#ffe082');
-      const trolleyX = cx + 22 + Math.sin(hoistAnim * Math.PI * 2) * 14;
-      const armPos = toScreen(trolleyX, cy + 3, craneH - 5);
-      const hookPos = toScreen(trolleyX, cy + 3, Math.max(12, topZ - 4));
-      ctx.save();
-      ctx.strokeStyle = '#eceff1';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(armPos.x, armPos.y);
-      ctx.lineTo(hookPos.x, hookPos.y);
-      ctx.stroke();
-      ctx.fillStyle = '#ff6f00';
-      ctx.fillRect(hookPos.x - 6, hookPos.y - 2, 12, 6);
-      ctx.restore();
-    } else if (hoistStage === 3) {
-      // Stufe 3: Mechanischer Lastenaufzug (feste Foerderplattform an Stahlschienen aussen am Turm)
-      const lx = tx - 20;
-      const ly = ty + 2 * bs + 10;
-      const railH = topZ + 18;
-      // Zwei vertikale Fuehrungsschienen
-      drawBox(ctx, lx, ly, 0, 4, 4, railH, '#263238', '#90a4ae');
-      drawBox(ctx, lx, ly + 34, 0, 4, 4, railH, '#263238', '#90a4ae');
-      // Fahrende Aufzugsplattform
-      const platZ = 8 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(10, topZ - 6);
-      drawBox(ctx, lx + 2, ly + 2, platZ, 18, 34, 4, '#0277bd', '#4fc3f7');
-      drawBox(ctx, lx + 2, ly + 2, platZ + 4, 2, 34, 7, '#f57f17', '#ffd54f');
-    }
+    // Sichtbare Evolutionsstufen der Vertikal-Logistik (Hebewerk Stufe 0..3) direkt an der Turmkante
+    WR.drawHoist(ctx, s, tx, ty, bs, baseZ, topZ);
 
     const hasScaffold = Game.World.hasRequiredScaffoldForCurrentFloor();
     const targetSlot = Game.World.getTargetTowerSlot(s.player.wx, s.player.wy);
