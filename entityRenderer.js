@@ -242,7 +242,7 @@ Game.EntityRenderer = {
 
     ctx.restore();
 
-    // Getragene Items sauber ueber den Stacheln stapeln (mit Vorschlag-5 Block-Details)
+    // Getragene Items sauber ueber den Stacheln stapeln (mit Vektor-Block-Details)
     if (!Array.isArray(carryItems)) return;
     const rawDef = Game.Config.BLOCK_TYPES.RAW || { front: '#62757f', top: '#8c9ea8' };
     for (let i = 0; i < carryItems.length; i++) {
@@ -280,11 +280,12 @@ Game.EntityRenderer = {
   draw(ctx) {
     const s = Game.State.data;
     const { toScreen } = Game.Projection;
+    const ER = Game.EntityRenderer;
 
     const actors = [...s.workers, { ...s.player, isPlayer: true }].sort((a, b) => a.wy - b.wy);
     actors.forEach(a => {
-      const wz = this.getActorZ(a.wx, a.wy);
-      this.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], !!a.isPlayer);
+      const wz = ER.getActorZ(a.wx, a.wy);
+      ER.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], !!a.isPlayer);
     });
 
     s.particles.forEach(pt => {

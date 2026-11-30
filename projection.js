@@ -44,9 +44,9 @@ Game.Projection = {
       ctx.fillRect(x + 1.5, yFront - h - 2.5, w - 3, 2);
     }
 
-    // Materialspezifische Vektor-Details im Stil von Vorschlag 5 (nur fuer Bloecke)
+    // Materialspezifische Vektor-Details (ueber Game.Projection aufrufen, da drawBox oft destrukturiert wird)
     if (blockType && w >= 9 && topH >= 7) {
-      this.drawBlockDetail(ctx, x, yBack - h, yFront - h, w, topH, h, blockType);
+      Game.Projection.drawBlockDetail(ctx, x, yBack - h, yFront - h, w, topH, h, blockType);
     }
 
     ctx.strokeRect(x, yBack - h, w, topH);
@@ -55,7 +55,7 @@ Game.Projection = {
   drawBlockDetail(ctx, x, yTop, yFrontTop, w, topH, h, blockType) {
     ctx.save();
     if (blockType === 'RAW') {
-      // Feine Risse / Fissuren auf Oberseite und Front (wie Rohstein in Vorschlag 5)
+      // Feine Risse / Fissuren auf Oberseite und Front
       ctx.strokeStyle = '#263238';
       ctx.lineWidth = 1.2;
       ctx.beginPath();

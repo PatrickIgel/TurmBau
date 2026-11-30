@@ -81,7 +81,7 @@ Game.WorldRenderer = {
       const side = isInput ? ports.inSide : ports.outSide;
       const [ox, oy] = edgeOffsets[side] || [0, 0];
       const arrowPos = toScreen(wx + TILE / 2 + ox, wy + TILE / 2 + oy, zBase + 1);
-      this.drawDirectionArrow(ctx, arrowPos.x, arrowPos.y, arrowDir, isInput ? '#69f0ae' : '#ffd54f');
+      Game.WorldRenderer.drawDirectionArrow(ctx, arrowPos.x, arrowPos.y, arrowDir, isInput ? '#69f0ae' : '#ffd54f');
 
       // Kompaktes IN / OUT Etikett
       const center = toScreen(wx + TILE / 2, wy + TILE / 2, zBase + 1);
@@ -102,6 +102,7 @@ Game.WorldRenderer = {
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
+    const WR = Game.WorldRenderer;
     const s = Game.State.data;
     const rawDef = BLOCK_TYPES.RAW;
     const stoneDef = BLOCK_TYPES.STONE;
@@ -156,14 +157,14 @@ Game.WorldRenderer = {
         drawBox(ctx, wx + 2, wy + 2, 0, TILE - 4, TILE - 4, 4, '#263238', '#455a64');
         const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
         const arrowColors = ['#00e5ff', '#76ff03', '#ffd54f', '#ea80fc'];
-        this.drawDirectionArrow(ctx, center.x, center.y, cv.dir, arrowColors[cv.speedLvl || 0] || '#00e5ff');
+        WR.drawDirectionArrow(ctx, center.x, center.y, cv.dir, arrowColors[cv.speedLvl || 0] || '#00e5ff');
 
         if (cv.item) {
           const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
           const offset = (cv.progress - 0.5) * (TILE * 0.7);
           const ix = wx + TILE / 2 + dx * offset - 6;
           const iy = wy + TILE / 2 + dy * offset - 6;
-          const vis = this.getItemVisuals(cv.item);
+          const vis = WR.getItemVisuals(cv.item);
           drawBox(ctx, ix, iy, 4, 12, 12, 8, vis.front, vis.top, vis.blockType);
         }
       } else {
@@ -189,9 +190,9 @@ Game.WorldRenderer = {
           const px = center.x + dx * 8.5;
           const py = center.y + dy * 8.5 * YSCALE;
           if (mode === 'IN') {
-            this.drawDirectionArrow(ctx, px, py, oppositeDir[dKey], '#69f0ae');
+            WR.drawDirectionArrow(ctx, px, py, oppositeDir[dKey], '#69f0ae');
           } else if (mode === 'OUT') {
-            this.drawDirectionArrow(ctx, px, py, dKey, '#ffd54f');
+            WR.drawDirectionArrow(ctx, px, py, dKey, '#ffd54f');
           } else {
             ctx.fillStyle = '#111';
             ctx.fillRect(px - 2, py - 2, 4, 4);
@@ -226,7 +227,7 @@ Game.WorldRenderer = {
             ix += tdx * frac;
             iy += tdy * frac;
           }
-          const vis = this.getItemVisuals(cv.item);
+          const vis = WR.getItemVisuals(cv.item);
           drawBox(ctx, ix, iy, 5, 12, 12, 8, vis.front, vis.top, vis.blockType);
         }
       }
@@ -240,7 +241,7 @@ Game.WorldRenderer = {
 
       for (let i = 0; i < cr.items.length; i++) {
         const item = cr.items[i];
-        const vis = this.getItemVisuals(item);
+        const vis = WR.getItemVisuals(item);
         const ic = i % 2;
         const ir = Math.floor((i % 4) / 2);
         const lvl = Math.floor(i / 4);
@@ -319,10 +320,10 @@ Game.WorldRenderer = {
       ctx.strokeRect(px, py, pw, ph);
 
       if (preview.key === 'CONVEYOR' || preview.key === 'CONVEYOR_CROSS' || preview.key === 'CONVEYOR_SORTER') {
-        this.drawDirectionArrow(ctx, px + pw / 2, py + ph / 2, preview.dir, preview.valid ? '#00e5ff' : '#e53935');
+        WR.drawDirectionArrow(ctx, px + pw / 2, py + ph / 2, preview.dir, preview.valid ? '#00e5ff' : '#e53935');
       }
       if (preview.key === 'MASON' || preview.key === 'CRUSHER' || preview.key === 'REFINER') {
-        this.drawStationPorts(ctx, { c: preview.c, r: preview.r, dir: preview.dir || 'RIGHT' }, true);
+        WR.drawStationPorts(ctx, { c: preview.c, r: preview.r, dir: preview.dir || 'RIGHT' }, true);
       }
     }
 
@@ -331,7 +332,7 @@ Game.WorldRenderer = {
     for (const cr of s.crusherStations) {
       const b = Game.World.getStationBounds(cr);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#263238', '#455a64');
-      this.drawStationPorts(ctx, cr, false);
+      WR.drawStationPorts(ctx, cr, false);
       drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 18, '#1c2529', '#78909c');
 
       const crLabel = toScreen(b.x1 + 2, b.y1 - 3, 24);
@@ -370,7 +371,7 @@ Game.WorldRenderer = {
     for (const rf of s.refinerStations) {
       const b = Game.World.getStationBounds(rf);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#4a148c', '#7b1fa2');
-      this.drawStationPorts(ctx, rf, false);
+      WR.drawStationPorts(ctx, rf, false);
       drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 20, '#311b92', '#ba68c8');
 
       const rfLabel = toScreen(b.x1 + 2, b.y1 - 3, 26);
@@ -413,7 +414,7 @@ Game.WorldRenderer = {
     for (const st of s.masonStations) {
       const b = Game.World.getStationBounds(st);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#5d4037', '#8d6e63');
-      this.drawStationPorts(ctx, st, false);
+      WR.drawStationPorts(ctx, st, false);
       drawBox(ctx, b.cx - 9, b.y1 + 14, 8, 18, b.size - 28, 18, '#37474f', '#90a4ae');
 
       for (let i = 0; i < st.rawInput; i++) {
@@ -485,7 +486,7 @@ Game.WorldRenderer = {
     // 9. Ablage-Palette vor der Baugruppe & Vertikal-Logistik (Hebewerk Stufe 0..3)
     drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
     const stageInPos = toScreen(752, 277, 6);
-    this.drawDirectionArrow(ctx, stageInPos.x, stageInPos.y, 'RIGHT', '#69f0ae');
+    WR.drawDirectionArrow(ctx, stageInPos.x, stageInPos.y, 'RIGHT', '#69f0ae');
     for (let i = 0; i < s.tower.staged.length; i++) {
       const bType = s.tower.staged[i];
       const bDef = BLOCK_TYPES[bType] || stoneDef;
