@@ -1,115 +1,4 @@
-window.Game = window.Game || {};
-
 Game.Entities = {
-  mineClick() {
-    const s = Game.State.data;
-    const q = s.quarry;
-    if (q.rawStored >= q.max) return;
-    const upgs = q.upgrades || { speed: 0, amount: 0 };
-    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
-    const yieldAmt = 1 + (upgs.amount || 0);
-
-    q.progress += (0.35 + s.upgrades.mining.lvl * 0.08) * spdFactor;
-    this.spawnDust(75, 180 + Math.random() * 180, 20, '#90a4ae');
-    Game.Audio.beep(200, 0.04, 'square');
-    if (q.progress >= 1) {
-      q.progress = 0;
-      q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
-    }
-  },
-
-  oreMineClick(mineKey) {
-    const s = Game.State.data;
-    const def = Game.Config.MINES[mineKey];
-    const mState = s.mines[mineKey];
-    if (!def || !mState || !mState.unlocked || mState.stored >= mState.max) return;
-
-    const upgs = mState.upgrades || { speed: 0, amount: 0 };
-    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
-    const yieldAmt = 1 + (upgs.amount || 0);
-
-    mState.progress += (0.32 + s.upgrades.mining.lvl * 0.08) * spdFactor;
-    this.spawnDust(def.wx + 37, def.wy + 18, 24, def.dust);
-    Game.Audio.beep(260, 0.04, 'square');
-    if (mState.progress >= 1) {
-      mState.progress = 0;
-      mState.stored = Math.min(mState.max, mState.stored + yieldAmt);
-    }
-  },
-
-  crushClick(station) {
-    const s = Game.State.data;
-    const cr = station || Game.World.getCrusherAt(s.player.wx, s.player.wy, 16);
-    if (!cr || cr.oreQueue.length === 0 || cr.dustStored.length >= cr.max) return;
-
-    const upgs = cr.upgrades || { speed: 0, amount: 0 };
-    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
-    const batchCap = 1 + (upgs.amount || 0);
-
-    const b = Game.World.getStationBounds(cr);
-    const mat = cr.oreQueue[0];
-    const def = Game.Config.MINES[mat];
-    cr.progress += (0.38 + s.upgrades.mining.lvl * 0.08) * spdFactor;
-    this.spawnDust(b.cx, b.cy, 26, def ? def.dust : '#fff');
-    Game.Audio.beep(170, 0.05, 'sawtooth');
-    if (cr.progress >= 1) {
-      cr.progress = 0;
-      const count = Math.min(batchCap, cr.oreQueue.length, cr.max - cr.dustStored.length);
-      for (let i = 0; i < count; i++) {
-        cr.dustStored.push(cr.oreQueue.shift());
-      }
-    }
-  },
-
-  refineClick(station) {
-    const s = Game.State.data;
-    const rf = station || Game.World.getRefinerAt(s.player.wx, s.player.wy, 16);
-    if (!rf || rf.stoneInput <= 0 || rf.dustQueue.length === 0 || rf.refinedStored.length >= rf.max) return;
-
-    const upgs = rf.upgrades || { speed: 0, amount: 0 };
-    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
-    const batchCap = 1 + (upgs.amount || 0);
-
-    const b = Game.World.getStationBounds(rf);
-    const mat = rf.dustQueue[0];
-    const def = Game.Config.MINES[mat];
-    rf.progress += (0.36 + s.upgrades.mining.lvl * 0.08) * spdFactor;
-    this.spawnDust(b.cx, b.cy, 28, def ? def.dust : '#ffd54f');
-    Game.Audio.beep(440, 0.05, 'sine');
-    if (rf.progress >= 1) {
-      rf.progress = 0;
-      const count = Math.min(batchCap, rf.stoneInput, rf.dustQueue.length, rf.max - rf.refinedStored.length);
-      for (let i = 0; i < count; i++) {
-        rf.stoneInput--;
-        const mKey = rf.dustQueue.shift();
-        const mDef = Game.Config.MINES[mKey];
-        rf.refinedStored.push(mDef ? mDef.blockType : 'STONE');
-      }
-    }
-  },
-
-  cutClick(station) {
-    const s = Game.State.data;
-    const st = station || Game.World.getMasonAt(s.player.wx, s.player.wy, 16);
-    if (!st || st.rawInput <= 0 || st.cutStored >= st.max) return;
-
-    const upgs = st.upgrades || { speed: 0, amount: 0 };
-    const spdFactor = Game.Economy.getSpeedFactor(upgs.speed || 0);
-    const batchCap = 1 + (upgs.amount || 0);
-
-    const b = Game.World.getStationBounds(st);
-    const stoneDef = Game.Config.BLOCK_TYPES.STONE;
-    st.progress += (0.4 + s.upgrades.mining.lvl * 0.08) * spdFactor;
-    this.spawnDust(b.cx, b.cy + (Math.random() - 0.5) * 40, 28, stoneDef.top);
-    Game.Audio.beep(340, 0.04, 'triangle');
-    if (st.progress >= 1) {
-      st.progress = 0;
-      const batch = Math.min(batchCap, st.rawInput, st.max - st.cutStored);
-      st.rawInput -= batch;
-      st.cutStored += batch;
-    }
-  },
-
   placeClick() {
     const s = Game.State.data;
     const p = s.player;
@@ -152,23 +41,16 @@ Game.Entities = {
         if (slot) {
           const item = p.carryItems[blockItemIdx];
           const blockType = item.kind === 'RAW' ? 'RAW' : (item.blockType || 'STONE');
-          const duration = Game.Economy.getVerticalPlacementDuration(blockType, 1 + s.upgrades.mining.lvl * 0.08);
-          p.placeTargetIdx = slot.idx;
-          p.placeProgress = (p.placeProgress || 0) + Math.max(0.28, 0.42 / duration);
-          s.tower.hoistAnim = ((s.tower.hoistAnim || 0) + 0.25) % 1;
-          if (p.placeProgress >= 1) {
+          const { TX, TY, BS } = Game.Config.TOWER;
+          const wx = TX + slot.gx * BS + BS / 2;
+          const wy = TY + slot.gz * BS + BS / 2;
+          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, blockType)) {
+            p.carryItems.splice(blockItemIdx, 1);
             p.placeProgress = 0;
             p.placeTargetIdx = -1;
-            const { TX, TY, BS } = Game.Config.TOWER;
-            const wx = TX + slot.gx * BS + BS / 2;
-            const wy = TY + slot.gz * BS + BS / 2;
-            if (Game.Economy.placeBlockAt(slot.idx, wx, wy, blockType)) {
-              p.carryItems.splice(blockItemIdx, 1);
-            }
-          } else {
-            Game.Audio.beep(290, 0.03, 'triangle');
+            s.tower.hoistAnim = ((s.tower.hoistAnim || 0) + 0.35) % 1;
+            return true;
           }
-          return true;
         }
       }
     }
@@ -485,8 +367,8 @@ Game.Entities = {
 
     const isHandActive = s.selectedHotbarSlot === 0;
 
-    // 1. Steinbruch (Links): Mit der Hand Rohsteine schlagen & aufladen
-    if (isHandActive && p.wx < 155 && p.wy > 45) {
+    // 1. Steinbruch (Links): Baut automatisch Rohsteine ab, sobald der Igel vor dem Steinbruch steht
+    if (p.wx < 155 && p.wy > 45) {
       if (q.rawStored < q.max) {
         const qUpgs = q.upgrades || { speed: 0, amount: 0 };
         const spdFactor = Game.Economy.getSpeedFactor(qUpgs.speed || 0);
@@ -496,11 +378,14 @@ Game.Entities = {
           q.progress = 0;
           q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
           this.spawnDust(75, p.wy, 15, '#90a4ae');
+          Game.Audio.beep(200, 0.04, 'square');
         }
       }
-      while (p.carryItems.length < maxCarry && q.rawStored > 0) {
-        q.rawStored--;
-        p.carryItems.push({ kind: 'RAW' });
+      if (isHandActive) {
+        while (p.carryItems.length < maxCarry && q.rawStored > 0) {
+          q.rawStored--;
+          p.carryItems.push({ kind: 'RAW' });
+        }
       }
     }
 
@@ -657,38 +542,9 @@ Game.Entities = {
       }
     }
 
-    // 8. Automatisches Hochheben & Verbauen am Turm, wenn der Igel mit einem Baustein oder Rohstein am Ziel-Slot steht
-    if (isHandActive) {
-      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
-      const slot = blockItemIdx !== -1 ? Game.World.getTargetTowerSlot(p.wx, p.wy) : null;
-      if (slot && blockItemIdx !== -1) {
-        const item = p.carryItems[blockItemIdx];
-        const blockType = item.kind === 'RAW' ? 'RAW' : (item.blockType || 'STONE');
-        if (p.placeTargetIdx !== slot.idx) {
-          p.placeTargetIdx = slot.idx;
-          p.placeProgress = 0;
-        }
-        const duration = Game.Economy.getVerticalPlacementDuration(blockType, 1 + s.upgrades.mining.lvl * 0.08);
-        p.placeProgress = (p.placeProgress || 0) + dt / duration;
-        t.hoistAnim = ((t.hoistAnim || 0) + dt * 1.4) % 1;
-        if (p.placeProgress >= 1) {
-          p.placeProgress = 0;
-          p.placeTargetIdx = -1;
-          const { TX, TY, BS } = Game.Config.TOWER;
-          const wx = TX + slot.gx * BS + BS / 2;
-          const wy = TY + slot.gz * BS + BS / 2;
-          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, blockType)) {
-            p.carryItems.splice(blockItemIdx, 1);
-          }
-        }
-      } else {
-        p.placeProgress = 0;
-        p.placeTargetIdx = -1;
-      }
-    } else {
-      p.placeProgress = 0;
-      p.placeTargetIdx = -1;
-    }
+    // 8. Platzierung in der Baugruppe erfolgt direkt per Button "PLATZIEREN" (Taste E) oder Klick auf das Baufeld
+    p.placeProgress = 0;
+    p.placeTargetIdx = -1;
   },
 
   updateWorkers(dt) {

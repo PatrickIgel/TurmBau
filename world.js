@@ -988,31 +988,16 @@ Game.World = {
     }
 
     if (wx < 145 && wy > 35 && wy < 550) {
-      Game.Entities.mineClick();
       return;
     }
     const mine = this.getMineAt(wx, wy, 6);
     if (mine) {
-      if (mine.state.unlocked) {
-        Game.Entities.oreMineClick(mine.key);
-      } else {
+      if (!mine.state.unlocked) {
         Game.HUD.openResourceModal();
       }
       return;
     }
-    const crSt = this.getCrusherAt(wx, wy, 4);
-    if (crSt) {
-      Game.Entities.crushClick(crSt);
-      return;
-    }
-    const rfSt = this.getRefinerAt(wx, wy, 4);
-    if (rfSt) {
-      Game.Entities.refineClick(rfSt);
-      return;
-    }
-    const st = this.getMasonAt(wx, wy, 4);
-    if (st) {
-      Game.Entities.cutClick(st);
+    if (this.getCrusherAt(wx, wy, 4) || this.getRefinerAt(wx, wy, 4) || this.getMasonAt(wx, wy, 4)) {
       return;
     }
     if (this.isInsideTowerArea(wx, wy)) {

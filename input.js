@@ -3,38 +3,9 @@ window.Game = window.Game || {};
 Game.Input = {
   keys: {},
 
-  triggerAction() {
-    const p = Game.State.data.player;
-    const mine = Game.World.getMineAt(p.wx, p.wy, 16);
-    if (mine && mine.state.unlocked) {
-      Game.Entities.oreMineClick(mine.key);
-      return;
-    }
-    const crSt = Game.World.getCrusherAt(p.wx, p.wy, 16);
-    if (crSt) {
-      Game.Entities.crushClick(crSt);
-      return;
-    }
-    const rfSt = Game.World.getRefinerAt(p.wx, p.wy, 16);
-    if (rfSt) {
-      Game.Entities.refineClick(rfSt);
-      return;
-    }
-    const st = Game.World.getMasonAt(p.wx, p.wy, 16);
-    if (st) {
-      Game.Entities.cutClick(st);
-    } else {
-      Game.Entities.mineClick();
-    }
-  },
-
   init(canvas) {
     window.addEventListener('keydown', e => {
       this.keys[e.key] = true;
-      if (e.code === 'Space') {
-        e.preventDefault();
-        this.triggerAction();
-      }
       if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') {
         if (Game.Entities.placeClick()) {
           e.preventDefault();
@@ -77,11 +48,6 @@ Game.Input = {
     document.getElementById('sellBtn').addEventListener('pointerdown', e => {
       e.preventDefault();
       Game.World.sellLookedAtStructure();
-    });
-
-    document.getElementById('actBtn').addEventListener('pointerdown', e => {
-      e.preventDefault();
-      this.triggerAction();
     });
 
     document.getElementById('placeBtn').addEventListener('pointerdown', e => {

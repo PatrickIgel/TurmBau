@@ -567,13 +567,6 @@ Game.WorldRenderer = {
       ctx.restore();
     }
 
-    // Fortschrittsbalken beim Hochheben & Platzieren eines Blocks am Turm
-    if (s.player.placeProgress > 0) {
-      const pBar = toScreen(s.player.wx - 22, s.player.wy, 48);
-      ctx.fillStyle = '#111';
-      ctx.fillRect(pBar.x, pBar.y, 44, 7);
-      ctx.fillStyle = '#4fc3f7';
-      ctx.fillRect(pBar.x + 1, pBar.y + 1, 42 * Math.min(1, s.player.placeProgress), 5);
-    }
+
   }
 };
