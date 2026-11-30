@@ -39,7 +39,7 @@ Game.Entities = {
 
   crushClick(station) {
     const s = Game.State.data;
-    const cr = station || Game.World.getCrusherAt(s.player.wx, s.player.wy, 16) || s.crusherStations[0];
+    const cr = station || Game.World.getCrusherAt(s.player.wx, s.player.wy, 16);
     if (!cr || cr.oreQueue.length === 0 || cr.dustStored.length >= cr.max) return;
 
     const upgs = cr.upgrades || { speed: 0, amount: 0 };
@@ -63,7 +63,7 @@ Game.Entities = {
 
   refineClick(station) {
     const s = Game.State.data;
-    const rf = station || Game.World.getRefinerAt(s.player.wx, s.player.wy, 16) || s.refinerStations[0];
+    const rf = station || Game.World.getRefinerAt(s.player.wx, s.player.wy, 16);
     if (!rf || rf.stoneInput <= 0 || rf.dustQueue.length === 0 || rf.refinedStored.length >= rf.max) return;
 
     const upgs = rf.upgrades || { speed: 0, amount: 0 };
@@ -90,7 +90,7 @@ Game.Entities = {
 
   cutClick(station) {
     const s = Game.State.data;
-    const st = station || Game.World.getMasonAt(s.player.wx, s.player.wy, 16) || s.masonStations[0];
+    const st = station || Game.World.getMasonAt(s.player.wx, s.player.wy, 16);
     if (!st || st.rawInput <= 0 || st.cutStored >= st.max) return;
 
     const upgs = st.upgrades || { speed: 0, amount: 0 };
@@ -121,14 +121,15 @@ Game.Entities = {
       }
     }
 
-    // 2. Mit der Hand (Platz 1): Getragene Bausteine ueber das aktuelle Hebewerk hochheben & platzieren
+    // 2. Mit der Hand (Platz 1): Getragene Bausteine oder Rohsteine ueber das aktuelle Hebewerk hochheben & platzieren
     if (s.selectedHotbarSlot === 0) {
-      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
+      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
       if (blockItemIdx !== -1) {
         const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
         if (slot) {
           const item = p.carryItems[blockItemIdx];
-          const duration = Game.Economy.getVerticalPlacementDuration(item.blockType || 'STONE', 1 + s.upgrades.mining.lvl * 0.08);
+          const blockType = item.kind === 'RAW' ? 'RAW' : (item.blockType || 'STONE');
+          const duration = Game.Economy.getVerticalPlacementDuration(blockType, 1 + s.upgrades.mining.lvl * 0.08);
           p.placeTargetIdx = slot.idx;
           p.placeProgress = (p.placeProgress || 0) + Math.max(0.28, 0.42 / duration);
           s.tower.hoistAnim = ((s.tower.hoistAnim || 0) + 0.25) % 1;
@@ -138,7 +139,7 @@ Game.Entities = {
             const { TX, TY, BS } = Game.Config.TOWER;
             const wx = TX + slot.gx * BS + BS / 2;
             const wy = TY + slot.gz * BS + BS / 2;
-            if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
+            if (Game.Economy.placeBlockAt(slot.idx, wx, wy, blockType)) {
               p.carryItems.splice(blockItemIdx, 1);
             }
           } else {
@@ -284,8 +285,8 @@ Game.Entities = {
     const { COLS, ROWS } = Game.Config;
     const targetPos = this.getCellCenter(nextR, nextC);
 
-    if (nextC >= COLS && item.kind === 'PLACEABLE_BLOCK' && s.tower.staged.length < s.tower.maxStaged) {
-      s.tower.staged.push(item.blockType || 'STONE');
+    if (nextC >= COLS && (item.kind === 'PLACEABLE_BLOCK' || item.kind === 'RAW') && s.tower.staged.length < s.tower.maxStaged) {
+      s.tower.staged.push(item.kind === 'RAW' ? 'RAW' : (item.blockType || 'STONE'));
       cv.item = null;
       cv.progress = 0;
       return true;
@@ -640,25 +641,30 @@ Game.Entities = {
       }
     }
 
-    // 7. Ablage vor der Baugruppe: Mit der Hand angelieferte Bausteine aufnehmen
+    // 7. Ablage vor der Baugruppe: Mit der Hand angelieferte Bausteine oder Rohsteine aufnehmen
     if (isHandActive && p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {
       while (p.carryItems.length < maxCarry && t.staged.length > 0) {
         const blockType = t.staged.shift();
-        p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType });
+        if (blockType === 'RAW') {
+          p.carryItems.push({ kind: 'RAW' });
+        } else {
+          p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType });
+        }
       }
     }
 
-    // 8. Automatisches Hochheben & Verbauen am Turm, wenn der Igel mit einem Baustein am Ziel-Slot steht
+    // 8. Automatisches Hochheben & Verbauen am Turm, wenn der Igel mit einem Baustein oder Rohstein am Ziel-Slot steht
     if (isHandActive) {
-      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
+      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
       const slot = blockItemIdx !== -1 ? Game.World.getTargetTowerSlot(p.wx, p.wy) : null;
       if (slot && blockItemIdx !== -1) {
         const item = p.carryItems[blockItemIdx];
+        const blockType = item.kind === 'RAW' ? 'RAW' : (item.blockType || 'STONE');
         if (p.placeTargetIdx !== slot.idx) {
           p.placeTargetIdx = slot.idx;
           p.placeProgress = 0;
         }
-        const duration = Game.Economy.getVerticalPlacementDuration(item.blockType || 'STONE', 1 + s.upgrades.mining.lvl * 0.08);
+        const duration = Game.Economy.getVerticalPlacementDuration(blockType, 1 + s.upgrades.mining.lvl * 0.08);
         p.placeProgress = (p.placeProgress || 0) + dt / duration;
         t.hoistAnim = ((t.hoistAnim || 0) + dt * 1.4) % 1;
         if (p.placeProgress >= 1) {
@@ -667,7 +673,7 @@ Game.Entities = {
           const { TX, TY, BS } = Game.Config.TOWER;
           const wx = TX + slot.gx * BS + BS / 2;
           const wy = TY + slot.gz * BS + BS / 2;
-          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
+          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, blockType)) {
             p.carryItems.splice(blockItemIdx, 1);
           }
         }

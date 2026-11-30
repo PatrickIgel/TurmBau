@@ -6,6 +6,10 @@ Game.WorldRenderer = {
     const stoneDef = BLOCK_TYPES.STONE;
     if (!item) return { front: '#607d8b', top: '#b0bec5' };
 
+    if (item.kind === 'RAW') {
+      const rawDef = BLOCK_TYPES.RAW || { front: '#78909c', top: '#b0bec5' };
+      return { front: rawDef.front, top: rawDef.top };
+    }
     if (item.kind === 'PLACEABLE_BLOCK') {
       const bDef = BLOCK_TYPES[item.blockType] || stoneDef;
       return { front: bDef.front, top: bDef.top };
@@ -515,7 +519,7 @@ Game.WorldRenderer = {
 
     const hasScaffold = Game.World.hasRequiredScaffoldForCurrentFloor();
     const targetSlot = Game.World.getTargetTowerSlot(s.player.wx, s.player.wy);
-    const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
+    const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
 
     for (let gz = 0; gz < 8; gz++) {
       for (let gx = 0; gx < 8; gx++) {

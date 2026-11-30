@@ -708,8 +708,8 @@ Game.World = {
     const { COLS, ROWS, TILES, BUILD_ITEMS } = Game.Config;
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
 
-    // 1. Zusaetzliche 3x3 Steinmetz-Station (Index > 0)
-    for (let i = 1; i < s.masonStations.length; i++) {
+    // 1. 3x3 Steinmetz-Station
+    for (let i = 0; i < s.masonStations.length; i++) {
       const st = s.masonStations[i];
       if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
         const paid = st.paidCost || BUILD_ITEMS.MASON.baseCost;
@@ -725,8 +725,8 @@ Game.World = {
       }
     }
 
-    // 2. Zusaetzliche 3x3 Zerkleinerungsstation (Index > 0)
-    for (let i = 1; i < s.crusherStations.length; i++) {
+    // 2. 3x3 Zerkleinerungsstation
+    for (let i = 0; i < s.crusherStations.length; i++) {
       const st = s.crusherStations[i];
       if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
         const paid = st.paidCost || BUILD_ITEMS.CRUSHER.baseCost;
@@ -742,8 +742,8 @@ Game.World = {
       }
     }
 
-    // 3. Zusaetzliche 3x3 Veredlungsstation (Index > 0)
-    for (let i = 1; i < s.refinerStations.length; i++) {
+    // 3. 3x3 Veredlungsstation
+    for (let i = 0; i < s.refinerStations.length; i++) {
       const st = s.refinerStations[i];
       if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
         const paid = st.paidCost || BUILD_ITEMS.REFINER.baseCost;

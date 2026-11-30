@@ -9,9 +9,7 @@ Game.State = {
     for (let r = 0; r < ROWS; r++) {
       grid[r] = [];
       for (let c = 0; c < COLS; c++) {
-        let t = TILES.GRASS;
-        if (r === 11 && (c < 3 || (c >= 12 && c < 15))) t = TILES.PATH;
-        grid[r][c] = t;
+        grid[r][c] = TILES.GRASS;
       }
     }
     return grid;
@@ -33,8 +31,8 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 14,
-      money: 25,
+      version: 15,
+      money: 8,
       floor: 1,
       placedInFloor: 0,
       sound: true,
@@ -47,21 +45,12 @@ Game.State = {
         upgrades: { speed: 0, amount: 0 }
       },
       mines: this.createDefaultMines(),
-      masonStations: [
-        { id: 1, c: 9, r: 10, rawInput: 1, cutStored: 1, max: 25, progress: 0, upgrades: { speed: 0, amount: 0 } }
-      ],
-      crusherStations: [
-        { id: 1, c: 4, r: 3, oreQueue: [], dustStored: [], max: 20, progress: 0, upgrades: { speed: 0, amount: 0 } }
-      ],
-      refinerStations: [
-        { id: 1, c: 13, r: 3, stoneInput: 0, dustQueue: [], refinedStored: [], max: 25, progress: 0, upgrades: { speed: 0, amount: 0 } }
-      ],
-      nextStationId: 2,
-      crates: [
-        { id: 1, c: 0, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10, upgrades: { amount: 0 } },
-        { id: 2, c: 12, r: 10, capacity: Game.Config.CRATE_DEFAULT_CAPACITY, items: [], paidCost: 10, upgrades: { amount: 0 } }
-      ],
-      nextCrateId: 3,
+      masonStations: [],
+      crusherStations: [],
+      refinerStations: [],
+      nextStationId: 1,
+      crates: [],
+      nextCrateId: 1,
       conveyors: [],
       nextConveyorId: 1,
       pathCosts: {},
@@ -81,7 +70,7 @@ Game.State = {
         REFINER: Game.Config.BUILD_ITEMS.REFINER.baseCost
       },
       inventory: {
-        PATH: 0,
+        PATH: 4,
         CRATE: 0,
         CONVEYOR: 0,
         CONVEYOR_CROSS: 0,
@@ -95,7 +84,7 @@ Game.State = {
         REFINER: 0
       },
       inventoryCosts: {
-        PATH: [],
+        PATH: [2, 2, 2, 2],
         CRATE: [],
         CONVEYOR: [],
         CONVEYOR_CROSS: [],
@@ -108,7 +97,7 @@ Game.State = {
         CRUSHER: [],
         REFINER: []
       },
-      hotbarSlots: [null, null, null],
+      hotbarSlots: ['PATH', null, null],
       selectedHotbarSlot: 0,
       tower: {
         grid: Array(Game.Config.BLOCKS_PER_FLOOR).fill(null),

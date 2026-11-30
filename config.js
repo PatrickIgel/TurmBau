@@ -129,12 +129,13 @@ Game.Config = {
     }
   ],
   BLOCK_TYPES: {
-    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1,   weight: 1.0 },
+    RAW:     { id: 'RAW',     name: 'Rohstein',        front: '#78909c', top: '#b0bec5', val: 1,   weight: 1.0 },
+    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 2,   weight: 1.0 },
     LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4,   weight: 1.3 },
-    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#b87333', top: '#e0a96d', val: 15,  weight: 1.7 },
-    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#90a4ae', top: '#e1f5fe', val: 45,  weight: 2.2 },
-    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120, weight: 3.0 },
-    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450, weight: 4.0 }
+    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#b87333', top: '#e0a96d', val: 8,   weight: 1.7 },
+    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#90a4ae', top: '#e1f5fe', val: 16,  weight: 2.2 },
+    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 32,  weight: 3.0 },
+    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 64,  weight: 4.0 }
   },
   MINES: {
     LIME: {

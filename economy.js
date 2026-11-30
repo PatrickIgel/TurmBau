@@ -328,8 +328,8 @@ Game.Economy = {
 
     if (Array.isArray(w.carryItems) && w.carryItems.length > 0) {
       for (const it of w.carryItems) {
-        if (it.kind === 'PLACEABLE_BLOCK') {
-          s.tower.staged.push(it.blockType || 'STONE');
+        if (it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW') {
+          s.tower.staged.push(it.kind === 'RAW' ? 'RAW' : (it.blockType || 'STONE'));
         }
       }
       w.carryItems = [];
@@ -348,22 +348,28 @@ Game.Economy = {
       w.wy = 40 + Math.random() * 470;
     } else if (newRole === 'MASON') {
       const st = s.masonStations[0];
-      const b = Game.World.getStationBounds(st);
-      w.wx = b.cx + (Math.random() - 0.5) * 14;
-      w.wy = b.cy + (Math.random() - 0.5) * 36;
+      if (st) {
+        const b = Game.World.getStationBounds(st);
+        w.wx = b.cx + (Math.random() - 0.5) * 14;
+        w.wy = b.cy + (Math.random() - 0.5) * 36;
+      }
     } else if (newRole === 'ORE_MINER') {
       w.wx = 240;
       w.wy = 54;
     } else if (newRole === 'CRUSHER_WORKER') {
       const st = s.crusherStations[0];
-      const b = Game.World.getStationBounds(st);
-      w.wx = b.cx;
-      w.wy = b.cy;
+      if (st) {
+        const b = Game.World.getStationBounds(st);
+        w.wx = b.cx;
+        w.wy = b.cy;
+      }
     } else if (newRole === 'REFINER_WORKER') {
       const st = s.refinerStations[0];
-      const b = Game.World.getStationBounds(st);
-      w.wx = b.cx;
-      w.wy = b.cy;
+      if (st) {
+        const b = Game.World.getStationBounds(st);
+        w.wx = b.cx;
+        w.wy = b.cy;
+      }
     } else if (newRole === 'BUILDER') {
       w.wx = 780;
       w.wy = 280;

@@ -719,7 +719,7 @@ Game.HUD = {
     const placeBtn = document.getElementById('placeBtn');
     if (placeBtn) {
       const isHand = s.selectedHotbarSlot === 0;
-      const hasBlock = isHand && s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
+      const hasBlock = isHand && s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
       const canPlaceBlock = hasBlock && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
       const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
       const canPlaceBuild = Boolean(preview && preview.valid);
