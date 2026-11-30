@@ -121,8 +121,31 @@ Game.Entities = {
       }
     }
 
-    // 2. Mit der Hand (Platz 1): Getragene Bausteine oder Rohsteine ueber das aktuelle Hebewerk hochheben & platzieren
+    // 2. Mit der Hand (Platz 1): Mit Lagerkiste interagieren (ablegen / herausnehmen) oder am Turm platzieren
     if (s.selectedHotbarSlot === 0) {
+      const crate = Game.World.getNearbyCrate(p.wx, p.wy);
+      if (crate) {
+        const maxCarry = (s.upgrades && s.upgrades.carry) ? s.upgrades.carry.lvl : 1;
+        if (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
+          while (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
+            crate.items.push(p.carryItems.shift());
+          }
+          const cPos = this.getCellCenter(crate.r, crate.c);
+          this.spawnDust(cPos.wx, cPos.wy, 12, '#a1887f');
+          Game.Audio.beep(310, 0.04);
+          return true;
+        }
+        if (p.carryItems.length < maxCarry && crate.items.length > 0) {
+          while (p.carryItems.length < maxCarry && crate.items.length > 0) {
+            p.carryItems.push(crate.items.shift());
+          }
+          const cPos = this.getCellCenter(crate.r, crate.c);
+          this.spawnDust(cPos.wx, cPos.wy, 12, '#d7ccc8');
+          Game.Audio.beep(390, 0.04);
+          return true;
+        }
+      }
+
       const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
       if (blockItemIdx !== -1) {
         const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
@@ -620,26 +643,7 @@ Game.Entities = {
       }
     }
 
-    // 6. Interaktion mit 1x1 Lagerkisten
-    const { GX, GY, TILE, COLS, ROWS } = Game.Config;
-    const pc = Math.floor((p.wx - GX) / TILE);
-    const pr = Math.floor((p.wy - GY) / TILE);
-    if (pc >= 0 && pc < COLS && pr >= 0 && pr < ROWS) {
-      const crate = Game.World.getCrateAtCell(pr, pc);
-      if (crate) {
-        if (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
-          while (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
-            crate.items.push(p.carryItems.shift());
-          }
-          Game.Audio.beep(310, 0.04);
-        } else if (isHandActive && p.carryItems.length === 0 && crate.items.length > 0) {
-          while (p.carryItems.length < maxCarry && crate.items.length > 0) {
-            p.carryItems.push(crate.items.shift());
-          }
-          Game.Audio.beep(390, 0.04);
-        }
-      }
-    }
+    // 6. Interaktion mit 1x1 Lagerkisten erfolgt aktiv ueber den Button "PLATZIEREN" (placeClick)
 
     // 7. Ablage vor der Baugruppe: Mit der Hand angelieferte Bausteine oder Rohsteine aufnehmen
     if (isHandActive && p.wx >= 742 && p.wx <= 808 && p.wy >= 170 && p.wy <= 385) {

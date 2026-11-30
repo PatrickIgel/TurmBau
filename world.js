@@ -65,6 +65,29 @@ Game.World = {
     return Game.State.data.crates.find(cr => cr.r === r && cr.c === c) || null;
   },
 
+  getNearbyCrate(wx, wy) {
+    const { GX, GY, TILE, COLS, ROWS } = Game.Config;
+    const pc = Math.floor((wx - GX) / TILE);
+    const pr = Math.floor((wy - GY) / TILE);
+    if (pc >= 0 && pc < COLS && pr >= 0 && pr < ROWS) {
+      const exact = this.getCrateAtCell(pr, pc);
+      if (exact) return exact;
+    }
+
+    let best = null;
+    let bestDist = TILE * 1.15;
+    for (const cr of Game.State.data.crates) {
+      const cx = GX + cr.c * TILE + TILE / 2;
+      const cy = GY + cr.r * TILE + TILE / 2;
+      const d = Math.hypot(wx - cx, wy - cy);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = cr;
+      }
+    }
+    return best;
+  },
+
   getConveyorAtCell(r, c) {
     return Game.State.data.conveyors.find(cv => cv.r === r && cv.c === c) || null;
   },

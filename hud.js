@@ -724,7 +724,13 @@ Game.HUD = {
       const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
       const canPlaceBuild = Boolean(preview && preview.valid);
 
-      const canPlace = canPlaceBlock || canPlaceBuild;
+      const maxCarry = (s.upgrades && s.upgrades.carry) ? s.upgrades.carry.lvl : 1;
+      const nearCrate = isHand ? Game.World.getNearbyCrate(s.player.wx, s.player.wy) : null;
+      const canDepositCrate = Boolean(nearCrate && s.player.carryItems.length > 0 && nearCrate.items.length < nearCrate.capacity);
+      const canWithdrawCrate = Boolean(nearCrate && s.player.carryItems.length < maxCarry && nearCrate.items.length > 0);
+      const canInteractCrate = canDepositCrate || canWithdrawCrate;
+
+      const canPlace = canPlaceBlock || canPlaceBuild || canInteractCrate;
       placeBtn.disabled = !canPlace;
       placeBtn.classList.toggle('ready', canPlace);
     }
