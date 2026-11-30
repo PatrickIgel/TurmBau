@@ -81,6 +81,17 @@ Game.Economy = {
     return true;
   },
 
+  rotateStation(st) {
+    if (!st) return false;
+    const order = ['RIGHT', 'DOWN', 'LEFT', 'UP'];
+    const cur = st.dir || 'RIGHT';
+    st.dir = order[(order.indexOf(cur) + 1) % order.length];
+    Game.Audio.beep(520, 0.05);
+    Game.HUD.renderUpgradeModal();
+    Game.Storage.save();
+    return true;
+  },
+
   cycleJunctionPort(cv, dir) {
     if (!cv || (cv.kind !== 'CONVEYOR_CROSS' && cv.kind !== 'CONVEYOR_SORTER')) return false;
     if (!cv.ports) cv.ports = { UP: 'NONE', RIGHT: 'OUT', DOWN: 'NONE', LEFT: 'IN' };

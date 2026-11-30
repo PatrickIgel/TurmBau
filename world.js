@@ -27,6 +27,83 @@ Game.World = {
     };
   },
 
+  getStationPorts(st) {
+    const dir = (st && st.dir) || 'RIGHT';
+    const r = st.r;
+    const c = st.c;
+    if (dir === 'DOWN') {
+      return {
+        dir,
+        inDir: 'DOWN',
+        outDir: 'DOWN',
+        inSide: 'UP',
+        outSide: 'DOWN',
+        inCell:  { r: r,     c: c + 1 },
+        outCell: { r: r + 2, c: c + 1 },
+        inExt:   { r: r - 1, c: c + 1 },
+        outExt:  { r: r + 3, c: c + 1 }
+      };
+    }
+    if (dir === 'LEFT') {
+      return {
+        dir,
+        inDir: 'LEFT',
+        outDir: 'LEFT',
+        inSide: 'RIGHT',
+        outSide: 'LEFT',
+        inCell:  { r: r + 1, c: c + 2 },
+        outCell: { r: r + 1, c: c },
+        inExt:   { r: r + 1, c: c + 3 },
+        outExt:  { r: r + 1, c: c - 1 }
+      };
+    }
+    if (dir === 'UP') {
+      return {
+        dir,
+        inDir: 'UP',
+        outDir: 'UP',
+        inSide: 'DOWN',
+        outSide: 'UP',
+        inCell:  { r: r + 2, c: c + 1 },
+        outCell: { r: r,     c: c + 1 },
+        inExt:   { r: r + 3, c: c + 1 },
+        outExt:  { r: r - 1, c: c + 1 }
+      };
+    }
+    // Standard: 'RIGHT' (Links rein -> Rechts raus)
+    return {
+      dir: 'RIGHT',
+      inDir: 'RIGHT',
+      outDir: 'RIGHT',
+      inSide: 'LEFT',
+      outSide: 'RIGHT',
+      inCell:  { r: r + 1, c: c },
+      outCell: { r: r + 1, c: c + 2 },
+      inExt:   { r: r + 1, c: c - 1 },
+      outExt:  { r: r + 1, c: c + 3 }
+    };
+  },
+
+  getStationAtCell(r, c) {
+    const s = Game.State.data;
+    for (const st of s.masonStations) {
+      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+        return { kind: 'MASON', station: st };
+      }
+    }
+    for (const st of s.crusherStations) {
+      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+        return { kind: 'CRUSHER', station: st };
+      }
+    }
+    for (const st of s.refinerStations) {
+      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
+        return { kind: 'REFINER', station: st };
+      }
+    }
+    return null;
+  },
+
   getMasonAt(wx, wy, pad = 10) {
     for (const st of Game.State.data.masonStations) {
       const b = this.getStationBounds(st);
@@ -313,7 +390,7 @@ Game.World = {
           }
         }
       }
-      return { key, c: sc, r: sr, w: 3, h: 3, valid };
+      return { key, c: sc, r: sr, w: 3, h: 3, dir: Game.State.data.buildDir || 'RIGHT', valid };
     }
 
     return null;
@@ -475,11 +552,13 @@ Game.World = {
           if (s.pathCosts) delete s.pathCosts[`${rr},${cc}`];
         }
       }
+      const stDir = preview.dir || Game.State.data.buildDir || 'RIGHT';
       if (key === 'MASON') {
         s.masonStations.push({
           id: s.nextStationId++,
           c: preview.c,
           r: preview.r,
+          dir: stDir,
           rawInput: 0,
           cutStored: 0,
           max: 25,
@@ -492,6 +571,7 @@ Game.World = {
           id: s.nextStationId++,
           c: preview.c,
           r: preview.r,
+          dir: stDir,
           oreQueue: [],
           dustStored: [],
           max: 20,
@@ -504,6 +584,7 @@ Game.World = {
           id: s.nextStationId++,
           c: preview.c,
           r: preview.r,
+          dir: stDir,
           stoneInput: 0,
           dustQueue: [],
           refinedStored: [],

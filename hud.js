@@ -82,6 +82,24 @@ Game.HUD = {
         target.label = `Förderband-Kette (${target.chain.length} Bänder)`;
       }
     }
+    if ((target.kind === 'MASON' || target.kind === 'CRUSHER' || target.kind === 'REFINER') && target.ref) {
+      const ports = Game.World.getStationPorts(target.ref);
+      const sideNames = { LEFT: 'LINKS', RIGHT: 'RECHTS', UP: 'OBEN', DOWN: 'UNTEN' };
+      const portBox = document.createElement('div');
+      portBox.className = 'junction-config-box';
+      portBox.innerHTML = `
+        <div class="junction-config-title">Station-Anschlüsse (Förderband-Ports)</div>
+        <div class="junction-config-sub"><strong>EINGANG (IN):</strong> ${sideNames[ports.inSide]} (grüner Pfeil) &nbsp;|&nbsp; <strong>AUSGANG (OUT):</strong> ${sideNames[ports.outSide]} (gelber Pfeil). Förderbänder können direkt an beide Ports angeschlossen werden.</div>
+      `;
+      const rotBtn = document.createElement('button');
+      rotBtn.className = 'shop-buy-btn';
+      rotBtn.style.marginTop = '6px';
+      rotBtn.textContent = 'STATION UM 90° DREHEN';
+      rotBtn.onclick = () => Game.Economy.rotateStation(target.ref);
+      portBox.appendChild(rotBtn);
+      body.appendChild(portBox);
+    }
+
     if (target.kind === 'HOIST') {
       const stDef = Game.Economy.getHoistStageDef(s.tower.hoistStage || 0);
       target.label = `Hebewerk: ${stDef.name}`;

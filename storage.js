@@ -80,18 +80,21 @@ Game.Storage = {
       if (Array.isArray(saved.masonStations)) {
         s.masonStations = saved.masonStations.map(st => ({
           ...st,
+          dir: st.dir || 'RIGHT',
           upgrades: st.upgrades || { speed: 0, amount: 0 }
         }));
       }
       if (Array.isArray(saved.crusherStations)) {
         s.crusherStations = saved.crusherStations.map(st => ({
           ...st,
+          dir: st.dir || 'RIGHT',
           upgrades: st.upgrades || { speed: 0, amount: 0 }
         }));
       }
       if (Array.isArray(saved.refinerStations)) {
         s.refinerStations = saved.refinerStations.map(st => ({
           ...st,
+          dir: st.dir || 'RIGHT',
           upgrades: st.upgrades || { speed: 0, amount: 0 }
         }));
       }

@@ -44,6 +44,56 @@ Game.WorldRenderer = {
     ctx.restore();
   },
 
+  drawStationPorts(ctx, st, isPreview = false) {
+    const { GX, GY, TILE, YSCALE } = Game.Config;
+    const { toScreen } = Game.Projection;
+    const ports = Game.World.getStationPorts(st);
+    const zBase = isPreview ? 1 : 8;
+
+    const drawPortCell = (cell, arrowDir, isInput) => {
+      const wx = GX + cell.c * TILE;
+      const wy = GY + cell.r * TILE;
+      const tl = toScreen(wx + 1, wy + 1, zBase);
+      const pw = TILE - 2;
+      const ph = (TILE - 2) * YSCALE;
+
+      ctx.save();
+      ctx.fillStyle = isInput
+        ? (isPreview ? 'rgba(76, 175, 80, 0.55)' : '#1b5e20')
+        : (isPreview ? 'rgba(255, 152, 0, 0.55)' : '#e65100');
+      ctx.strokeStyle = isInput ? '#69f0ae' : '#ffd54f';
+      ctx.lineWidth = 2;
+      ctx.fillRect(tl.x, tl.y, pw, ph);
+      ctx.strokeRect(tl.x, tl.y, pw, ph);
+
+      // Richtungspfeil genau an der Anschlusskante
+      const edgeOffsets = {
+        LEFT:  [-TILE * 0.42, 0],
+        RIGHT: [TILE * 0.42, 0],
+        UP:    [0, -TILE * 0.42],
+        DOWN:  [0, TILE * 0.42]
+      };
+      const side = isInput ? ports.inSide : ports.outSide;
+      const [ox, oy] = edgeOffsets[side] || [0, 0];
+      const arrowPos = toScreen(wx + TILE / 2 + ox, wy + TILE / 2 + oy, zBase + 1);
+      this.drawDirectionArrow(ctx, arrowPos.x, arrowPos.y, arrowDir, isInput ? '#69f0ae' : '#ffd54f');
+
+      // Kompaktes IN / OUT Etikett
+      const center = toScreen(wx + TILE / 2, wy + TILE / 2, zBase + 1);
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#111';
+      ctx.fillText(isInput ? 'IN' : 'OUT', center.x + 1, center.y + 1);
+      ctx.fillStyle = isInput ? '#b9f6ca' : '#fff59d';
+      ctx.fillText(isInput ? 'IN' : 'OUT', center.x, center.y);
+      ctx.restore();
+    };
+
+    drawPortCell(ports.inCell, ports.inDir, true);
+    drawPortCell(ports.outCell, ports.outDir, false);
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
@@ -265,6 +315,9 @@ Game.WorldRenderer = {
       if (preview.key === 'CONVEYOR' || preview.key === 'CONVEYOR_CROSS' || preview.key === 'CONVEYOR_SORTER') {
         this.drawDirectionArrow(ctx, px + pw / 2, py + ph / 2, preview.dir, preview.valid ? '#00e5ff' : '#e53935');
       }
+      if (preview.key === 'MASON' || preview.key === 'CRUSHER' || preview.key === 'REFINER') {
+        this.drawStationPorts(ctx, { c: preview.c, r: preview.r, dir: preview.dir || 'RIGHT' }, true);
+      }
     }
 
     // 6. Alle 3x3 Zerkleinerungsstationen
@@ -272,6 +325,7 @@ Game.WorldRenderer = {
     for (const cr of s.crusherStations) {
       const b = Game.World.getStationBounds(cr);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#263238', '#455a64');
+      this.drawStationPorts(ctx, cr, false);
       drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 18, '#1c2529', '#78909c');
 
       const crLabel = toScreen(b.x1 + 2, b.y1 - 3, 24);
@@ -309,6 +363,7 @@ Game.WorldRenderer = {
     for (const rf of s.refinerStations) {
       const b = Game.World.getStationBounds(rf);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#4a148c', '#7b1fa2');
+      this.drawStationPorts(ctx, rf, false);
       drawBox(ctx, b.cx - 10, b.y1 + 14, 8, 20, b.size - 28, 20, '#311b92', '#ba68c8');
 
       const rfLabel = toScreen(b.x1 + 2, b.y1 - 3, 26);
@@ -350,6 +405,7 @@ Game.WorldRenderer = {
     for (const st of s.masonStations) {
       const b = Game.World.getStationBounds(st);
       drawBox(ctx, b.x1, b.y1, 0, b.size, b.size, 8, '#5d4037', '#8d6e63');
+      this.drawStationPorts(ctx, st, false);
       drawBox(ctx, b.cx - 9, b.y1 + 14, 8, 18, b.size - 28, 18, '#37474f', '#90a4ae');
 
       for (let i = 0; i < st.rawInput; i++) {
@@ -420,6 +476,8 @@ Game.WorldRenderer = {
 
     // 9. Ablage-Palette vor der Baugruppe & Vertikal-Logistik (Hebewerk Stufe 0..3)
     drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
+    const stageInPos = toScreen(752, 277, 6);
+    this.drawDirectionArrow(ctx, stageInPos.x, stageInPos.y, 'RIGHT', '#69f0ae');
     for (let i = 0; i < s.tower.staged.length; i++) {
       const bType = s.tower.staged[i];
       const bDef = BLOCK_TYPES[bType] || stoneDef;

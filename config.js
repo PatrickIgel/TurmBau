@@ -288,7 +288,7 @@ Game.Config = {
       id: 'MASON',
       name: 'Steinmetz-Station (3×3)',
       shortName: 'METZ 3×3',
-      desc: 'Behaut Rohsteine zu polierten Bausteinen (3×3 Rasterfelder).',
+      desc: 'Behaut Rohsteine zu polierten Bausteinen (3×3, mit klarem IN- & OUT-Port, Taste R zum Drehen).',
       baseCost: 35,
       mult: 1.8,
       comingSoon: false
@@ -297,7 +297,7 @@ Game.Config = {
       id: 'CRUSHER',
       name: 'Zerkleinerungsstation (3×3)',
       shortName: 'ZERK 3×3',
-      desc: 'Zermahlt abgebaute Erz-Blöcke zu Staub-Körben (3×3 Rasterfelder).',
+      desc: 'Zermahlt abgebaute Erz-Blöcke zu Staub-Körben (3×3, mit klarem IN- & OUT-Port, Taste R zum Drehen).',
       baseCost: 60,
       mult: 1.85,
       comingSoon: false
@@ -306,7 +306,7 @@ Game.Config = {
       id: 'REFINER',
       name: 'Veredlungsstation (3×3)',
       shortName: 'VERED 3×3',
-      desc: 'Veredelt polierte Steine mit Staub-Körben zu wertvollen Blöcken (3×3 Rasterfelder).',
+      desc: 'Veredelt polierte Steine mit Staub-Körben zu wertvollen Blöcken (3×3, mit klarem IN- & OUT-Port, Taste R zum Drehen).',
       baseCost: 90,
       mult: 1.9,
       comingSoon: false

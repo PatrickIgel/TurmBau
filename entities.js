@@ -80,8 +80,59 @@ Game.Entities = {
     };
   },
 
-  autoFillCratesFromSources() {
+  // Versorgt Kisten an Ausgaengen und zieht benoetigte Rohstoffe aus Kisten direkt an Stationseingaengen
+  syncStationPortCrates() {
     const s = Game.State.data;
+
+    // A) Kisten direkt an Stationseingaengen (inExt) fuettern den Stationseingang
+    for (const st of s.masonStations) {
+      if (st.rawInput >= st.max) continue;
+      const ports = Game.World.getStationPorts(st);
+      const inCrate = Game.World.getCrateAtCell(ports.inExt.r, ports.inExt.c);
+      if (inCrate && inCrate.items.length > 0) {
+        const idx = inCrate.items.findIndex(it => it.kind === 'RAW');
+        if (idx !== -1) {
+          inCrate.items.splice(idx, 1);
+          st.rawInput++;
+        }
+      }
+    }
+
+    for (const st of s.crusherStations) {
+      if (st.oreQueue.length >= st.max) continue;
+      const ports = Game.World.getStationPorts(st);
+      const inCrate = Game.World.getCrateAtCell(ports.inExt.r, ports.inExt.c);
+      if (inCrate && inCrate.items.length > 0) {
+        const idx = inCrate.items.findIndex(it => it.kind === 'ORE_BLOCK');
+        if (idx !== -1) {
+          const it = inCrate.items.splice(idx, 1)[0];
+          st.oreQueue.push(it.mat);
+        }
+      }
+    }
+
+    for (const st of s.refinerStations) {
+      const ports = Game.World.getStationPorts(st);
+      const inCrate = Game.World.getCrateAtCell(ports.inExt.r, ports.inExt.c);
+      if (inCrate && inCrate.items.length > 0) {
+        if (st.stoneInput < st.max) {
+          const sIdx = inCrate.items.findIndex(it => it.kind === 'PLACEABLE_BLOCK' && it.blockType === 'STONE');
+          if (sIdx !== -1) {
+            inCrate.items.splice(sIdx, 1);
+            st.stoneInput++;
+          }
+        }
+        if (st.dustQueue.length < st.max && inCrate.items.length > 0) {
+          const dIdx = inCrate.items.findIndex(it => it.kind === 'DUST_BASKET');
+          if (dIdx !== -1) {
+            const it = inCrate.items.splice(dIdx, 1)[0];
+            st.dustQueue.push(it.mat);
+          }
+        }
+      }
+    }
+
+    // B) Kisten an Quellen oder exakt am Ausgang (outExt) einer Station befuellen
     for (const crate of s.crates) {
       if (crate.items.length >= crate.capacity) continue;
       const pos = this.getCellCenter(crate.r, crate.c);
@@ -99,27 +150,72 @@ Game.Entities = {
         continue;
       }
 
-      const nearCrusher = Game.World.getCrusherAt(pos.wx, pos.wy, 20);
-      if (nearCrusher && nearCrusher.dustStored.length > 0) {
-        const mat = nearCrusher.dustStored.shift();
-        crate.items.push({ kind: 'DUST_BASKET', mat });
-        continue;
+      let pulled = false;
+      for (const cr of s.crusherStations) {
+        if (cr.dustStored.length <= 0) continue;
+        const ports = Game.World.getStationPorts(cr);
+        if (ports.outExt.r === crate.r && ports.outExt.c === crate.c) {
+          const mat = cr.dustStored.shift();
+          crate.items.push({ kind: 'DUST_BASKET', mat });
+          pulled = true;
+          break;
+        }
       }
+      if (pulled) continue;
 
-      const nearRefiner = Game.World.getRefinerAt(pos.wx, pos.wy, 20);
-      if (nearRefiner && nearRefiner.refinedStored.length > 0) {
-        const blockType = nearRefiner.refinedStored.shift();
-        crate.items.push({ kind: 'PLACEABLE_BLOCK', blockType });
-        continue;
+      for (const rf of s.refinerStations) {
+        if (rf.refinedStored.length <= 0) continue;
+        const ports = Game.World.getStationPorts(rf);
+        if (ports.outExt.r === crate.r && ports.outExt.c === crate.c) {
+          const blockType = rf.refinedStored.shift();
+          crate.items.push({ kind: 'PLACEABLE_BLOCK', blockType });
+          pulled = true;
+          break;
+        }
       }
+      if (pulled) continue;
 
-      const nearMason = Game.World.getMasonAt(pos.wx, pos.wy, 20);
-      if (nearMason && nearMason.cutStored > 0) {
-        nearMason.cutStored--;
-        crate.items.push({ kind: 'PLACEABLE_BLOCK', blockType: 'STONE' });
-        continue;
+      for (const st of s.masonStations) {
+        if (st.cutStored <= 0) continue;
+        const ports = Game.World.getStationPorts(st);
+        if (ports.outExt.r === crate.r && ports.outExt.c === crate.c) {
+          st.cutStored--;
+          crate.items.push({ kind: 'PLACEABLE_BLOCK', blockType: 'STONE' });
+          pulled = true;
+          break;
+        }
       }
     }
+  },
+
+  pullFromStationOutputAt(srcR, srcC, filterFn = null) {
+    const hit = Game.World.getStationAtCell(srcR, srcC);
+    if (!hit) return null;
+    const { kind, station: st } = hit;
+    const ports = Game.World.getStationPorts(st);
+    // Nur vom exakten Ausgangs-Feld (outCell) abziehen!
+    if (ports.outCell.r !== srcR || ports.outCell.c !== srcC) return null;
+
+    if (kind === 'MASON' && st.cutStored > 0) {
+      const candidate = { kind: 'PLACEABLE_BLOCK', blockType: 'STONE' };
+      if (!filterFn || filterFn(candidate)) {
+        st.cutStored--;
+        return candidate;
+      }
+    } else if (kind === 'CRUSHER' && st.dustStored.length > 0) {
+      const candidate = { kind: 'DUST_BASKET', mat: st.dustStored[0] };
+      if (!filterFn || filterFn(candidate)) {
+        st.dustStored.shift();
+        return candidate;
+      }
+    } else if (kind === 'REFINER' && st.refinedStored.length > 0) {
+      const candidate = { kind: 'PLACEABLE_BLOCK', blockType: st.refinedStored[0] };
+      if (!filterFn || filterFn(candidate)) {
+        st.refinedStored.shift();
+        return candidate;
+      }
+    }
+    return null;
   },
 
   getItemFilterKey(item) {
@@ -188,7 +284,6 @@ Game.Entities = {
     }
 
     const { COLS, ROWS } = Game.Config;
-    const targetPos = this.getCellCenter(nextR, nextC);
 
     if (nextC >= COLS && (item.kind === 'PLACEABLE_BLOCK' || item.kind === 'RAW') && s.tower.staged.length < s.tower.maxStaged) {
       s.tower.staged.push(item.kind === 'RAW' ? 'RAW' : (item.blockType || 'STONE'));
@@ -199,36 +294,45 @@ Game.Entities = {
 
     if (nextR < 0 || nextR >= ROWS || nextC < 0 || nextC >= COLS) return false;
 
-    const masonSt = Game.World.getMasonAt(targetPos.wx, targetPos.wy, 4);
-    if (masonSt && item.kind === 'RAW' && masonSt.rawInput < masonSt.max) {
-      masonSt.rawInput++;
-      cv.item = null;
-      cv.progress = 0;
-      return true;
-    }
+    // Lieferung an eine 3x3-Station: Nur ueber deren klaren EINGANG (inCell & passende Richtung) erlaubt!
+    const stHit = Game.World.getStationAtCell(nextR, nextC);
+    if (stHit) {
+      const { kind, station: st } = stHit;
+      const ports = Game.World.getStationPorts(st);
+      const effectiveDir = moveDir || cv.dir;
+      if (ports.inCell.r !== nextR || ports.inCell.c !== nextC || ports.inDir !== effectiveDir) {
+        return false; // Falscher Anschluss (kein Eingang!)
+      }
 
-    const crusherSt = Game.World.getCrusherAt(targetPos.wx, targetPos.wy, 4);
-    if (crusherSt && item.kind === 'ORE_BLOCK' && crusherSt.oreQueue.length < crusherSt.max) {
-      crusherSt.oreQueue.push(item.mat);
-      cv.item = null;
-      cv.progress = 0;
-      return true;
-    }
-
-    const refinerSt = Game.World.getRefinerAt(targetPos.wx, targetPos.wy, 4);
-    if (refinerSt) {
-      if (item.kind === 'PLACEABLE_BLOCK' && item.blockType === 'STONE' && refinerSt.stoneInput < refinerSt.max) {
-        refinerSt.stoneInput++;
+      if (kind === 'MASON' && item.kind === 'RAW' && st.rawInput < st.max) {
+        st.rawInput++;
         cv.item = null;
         cv.progress = 0;
         return true;
       }
-      if (item.kind === 'DUST_BASKET' && refinerSt.dustQueue.length < refinerSt.max) {
-        refinerSt.dustQueue.push(item.mat);
+
+      if (kind === 'CRUSHER' && item.kind === 'ORE_BLOCK' && st.oreQueue.length < st.max) {
+        st.oreQueue.push(item.mat);
         cv.item = null;
         cv.progress = 0;
         return true;
       }
+
+      if (kind === 'REFINER') {
+        if (item.kind === 'PLACEABLE_BLOCK' && item.blockType === 'STONE' && st.stoneInput < st.max) {
+          st.stoneInput++;
+          cv.item = null;
+          cv.progress = 0;
+          return true;
+        }
+        if (item.kind === 'DUST_BASKET' && st.dustQueue.length < st.max) {
+          st.dustQueue.push(item.mat);
+          cv.item = null;
+          cv.progress = 0;
+          return true;
+        }
+      }
+      return false;
     }
 
     return false;
@@ -245,9 +349,9 @@ Game.Entities = {
     };
     const allDirs = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 
-    this.autoFillCratesFromSources();
+    this.syncStationPortCrates();
 
-    // 1. Leere Baender / Kreuzungen ziehen Items aus benachbarten Lagerkisten an ihren Eingaengen
+    // 1. Leere Baender / Kreuzungen ziehen Items aus Lagerkisten ODER direkt aus Station-Ausgaengen (OUT)
     for (const cv of s.conveyors) {
       if (cv.item) continue;
       const isJunction = cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER';
@@ -260,6 +364,34 @@ Game.Entities = {
         if (srcCrate && srcCrate.items.length > 0) {
           cv.item = srcCrate.items.shift();
           cv.progress = 0;
+          continue;
+        }
+        // Direktanschluss am Ausgang (OUT) einer 3x3-Station (in Bandrichtung oder abknickend, aber nicht gegen den Ausgang)
+        const oppositeMap = { RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'DOWN', DOWN: 'UP' };
+        const stOutItem = this.pullFromStationOutputAt(srcR, srcC);
+        if (stOutItem) {
+          cv.item = stOutItem;
+          cv.progress = 0;
+          continue;
+        }
+        // Falls das Band direkt vor dem Ausgang (outExt) quer abknickt (z.B. Station nach Rechts, Band nach Unten/Oben)
+        for (const d of allDirs) {
+          if (d === cv.dir || d === oppositeMap[cv.dir]) continue;
+          const [adr, adc] = dirDeltas[d];
+          const sideR = cv.r + adr;
+          const sideC = cv.c + adc;
+          const hit = Game.World.getStationAtCell(sideR, sideC);
+          if (hit) {
+            const stPorts = Game.World.getStationPorts(hit.station);
+            if (stPorts.outCell.r === sideR && stPorts.outCell.c === sideC && stPorts.outExt.r === cv.r && stPorts.outExt.c === cv.c) {
+              const cornerItem = this.pullFromStationOutputAt(sideR, sideC);
+              if (cornerItem) {
+                cv.item = cornerItem;
+                cv.progress = 0;
+                break;
+              }
+            }
+          }
         }
       } else {
         const ports = cv.ports || {};
@@ -269,7 +401,9 @@ Game.Entities = {
         for (let k = 0; k < inDirs.length; k++) {
           const d = inDirs[(startIdx + k) % inDirs.length];
           const [dr, dc] = dirDeltas[d];
-          const srcCrate = Game.World.getCrateAtCell(cv.r + dr, cv.c + dc);
+          const srcR = cv.r + dr;
+          const srcC = cv.c + dc;
+          const srcCrate = Game.World.getCrateAtCell(srcR, srcC);
           if (srcCrate && srcCrate.items.length > 0) {
             const matchIdx = srcCrate.items.findIndex(it => this.matchesSorterPort(cv, d, it));
             if (matchIdx !== -1) {
@@ -280,6 +414,15 @@ Game.Entities = {
               cv.inIdx = (startIdx + k + 1) % inDirs.length;
               break;
             }
+          }
+          const stOutItem = this.pullFromStationOutputAt(srcR, srcC, it => this.matchesSorterPort(cv, d, it));
+          if (stOutItem) {
+            cv.item = stOutItem;
+            cv.fromDir = d;
+            cv.toDir = null;
+            cv.progress = 0;
+            cv.inIdx = (startIdx + k + 1) % inDirs.length;
+            break;
           }
         }
       }
