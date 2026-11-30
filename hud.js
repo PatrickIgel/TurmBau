@@ -42,10 +42,16 @@ Game.HUD = {
       return;
     }
 
-    // Falls Foerderband-Kette, aktiven Ketten-Stand neu berechnen
+    // Falls Foerderband-Kette / Kreuzung / Sortierer, aktiven Stand neu berechnen
     if (target.kind === 'CONVEYOR' && target.ref) {
       target.chain = Game.World.getConnectedConveyorChain(target.ref);
-      target.label = `Förderband-Kette (${target.chain.length} Bänder)`;
+      if (target.ref.kind === 'CONVEYOR_CROSS') {
+        target.label = `Förderband-Kreuzung #${target.ref.id}`;
+      } else if (target.ref.kind === 'CONVEYOR_SORTER') {
+        target.label = `Sortier-Kreuzung #${target.ref.id}`;
+      } else {
+        target.label = `Förderband-Kette (${target.chain.length} Bänder)`;
+      }
     }
     if (target.kind === 'HOIST') {
       const stDef = Game.Economy.getHoistStageDef(s.tower.hoistStage || 0);
@@ -59,9 +65,99 @@ Game.HUD = {
     body.innerHTML = '';
 
     if (target.kind === 'CONVEYOR') {
+      const cv = target.ref;
+      const isCross = cv && (cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER');
+      const isSorter = cv && cv.kind === 'CONVEYOR_SORTER';
+
+      if (isCross) {
+        const portPanel = document.createElement('div');
+        portPanel.className = 'junction-config-box';
+        const dirLabels = [
+          { key: 'UP',    name: '↑ OBEN' },
+          { key: 'RIGHT', name: '→ RECHTS' },
+          { key: 'DOWN',  name: '↓ UNTEN' },
+          { key: 'LEFT',  name: '← LINKS' }
+        ];
+        const modeMeta = {
+          NONE: { text: 'KEINER (GESPERRT)', cls: 'port-none' },
+          IN:   { text: 'EINGANG (IN)',      cls: 'port-in' },
+          OUT:  { text: 'AUSGANG (OUT)',     cls: 'port-out' }
+        };
+
+        portPanel.innerHTML = `
+          <div class="junction-config-title">Abzweig-Steuerung (4 Richtungen)</div>
+          <div class="junction-config-sub">Klicke auf eine Richtung, um zwischen <strong>Keiner</strong>, <strong>Eingang</strong> und <strong>Ausgang</strong> zu wechseln.</div>
+        `;
+
+        const portGrid = document.createElement('div');
+        portGrid.className = 'junction-port-grid';
+        for (const d of dirLabels) {
+          const curMode = (cv.ports && cv.ports[d.key]) || 'NONE';
+          const meta = modeMeta[curMode] || modeMeta.NONE;
+          const btn = document.createElement('button');
+          btn.className = `junction-port-btn ${meta.cls}`;
+          btn.innerHTML = `<span>${d.name}</span><strong>${meta.text}</strong>`;
+          btn.onclick = () => Game.Economy.cycleJunctionPort(cv, d.key);
+          portGrid.appendChild(btn);
+        }
+        portPanel.appendChild(portGrid);
+        body.appendChild(portPanel);
+
+        if (isSorter) {
+          const sorterPanel = document.createElement('div');
+          sorterPanel.className = 'junction-config-box sorter-box';
+          sorterPanel.innerHTML = `
+            <div class="junction-config-title">Sortier- & Filter-Optionen</div>
+            <div class="junction-config-sub">Lege pro aktivem Abzweig fest, welche Rohstoffe dort gelenkt (<strong>NUR DIESE</strong>) oder blockiert (<strong>NICHT DIESE</strong>) werden. Ohne Auswahl werden alle Materialien durchgelassen.</div>
+          `;
+
+          const activeDirs = dirLabels.filter(d => ((cv.ports && cv.ports[d.key]) || 'NONE') !== 'NONE');
+          if (activeDirs.length === 0) {
+            const emptyHint = document.createElement('div');
+            emptyHint.className = 'junction-config-sub';
+            emptyHint.textContent = 'Aktiviere oben zuerst mindestens einen Eingang oder Ausgang.';
+            sorterPanel.appendChild(emptyHint);
+          } else {
+            for (const d of activeDirs) {
+              const pMode = cv.ports[d.key];
+              const fObj = (cv.filters && cv.filters[d.key]) || { mode: 'ALLOW', items: [] };
+              const row = document.createElement('div');
+              row.className = 'sorter-dir-row';
+
+              const head = document.createElement('div');
+              head.className = 'sorter-dir-head';
+              head.innerHTML = `<span><strong>${d.name}</strong> (${pMode === 'IN' ? 'Eingang' : 'Ausgang'})</span>`;
+
+              const modeBtn = document.createElement('button');
+              modeBtn.className = `sorter-mode-btn ${fObj.mode === 'BLOCK' ? 'block' : 'allow'}`;
+              modeBtn.textContent = fObj.mode === 'BLOCK'
+                ? 'MODUS: AUSGEWÄHLTE NICHT (REST DURCH)'
+                : (fObj.items.length === 0 ? 'MODUS: ALLE ROHSTOFFE' : 'MODUS: NUR AUSGEWÄHLTE LENKEN');
+              modeBtn.onclick = () => Game.Economy.toggleSorterFilterMode(cv, d.key);
+              head.appendChild(modeBtn);
+              row.appendChild(head);
+
+              const matChips = document.createElement('div');
+              matChips.className = 'sorter-mat-grid';
+              for (const mat of (Game.Config.SORTER_MATERIALS || [])) {
+                const active = fObj.items.includes(mat.key);
+                const chip = document.createElement('button');
+                chip.className = `sorter-mat-chip ${active ? 'active' : ''} ${fObj.mode === 'BLOCK' ? 'block-mode' : ''}`;
+                chip.innerHTML = `<span class="swatch-dot" style="background:${mat.color}"></span>${mat.label}`;
+                chip.onclick = () => Game.Economy.toggleSorterFilterMaterial(cv, d.key, mat.key);
+                matChips.appendChild(chip);
+              }
+              row.appendChild(matChips);
+              sorterPanel.appendChild(row);
+            }
+          }
+          body.appendChild(sorterPanel);
+        }
+      }
+
       const note = document.createElement('div');
       note.className = 'upgrade-chain-note';
-      note.innerHTML = `Alle <strong>${target.chain.length} zusammenhängenden Förderbänder</strong> dieser Kette werden gemeinsam verbessert. Wenn du ein Band aus der Kette entfernst, verliert es seine Upgrades und nimmt an einer anderen Stelle das dortige Ketten-Level an.`;
+      note.innerHTML = `Alle <strong>${target.chain.length} zusammenhängenden Förderbänder & Kreuzungen</strong> dieser Kette teilen sich das Geschwindigkeits-Upgrade.`;
       body.appendChild(note);
     }
 
@@ -597,7 +693,9 @@ Game.HUD = {
           CRUSHER: 'ZERK',
           REFINER: 'VERED',
           CRATE: 'KISTE',
-          CONVEYOR: `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`,
+          CONVEYOR: upgTarget.subKind === 'CONVEYOR_SORTER'
+            ? 'SORTIERER'
+            : (upgTarget.subKind === 'CONVEYOR_CROSS' ? 'KREUZUNG' : `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`),
           HOIST: 'HEBEWERK'
         };
         upgradeBtn.innerHTML = `UPGRADEN<br><small>${shortLabels[upgTarget.kind] || 'OBJEKT'}</small>`;

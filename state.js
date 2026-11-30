@@ -33,7 +33,7 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 13,
+      version: 14,
       money: 25,
       floor: 1,
       placedInFloor: 0,
@@ -70,6 +70,8 @@ Game.State = {
         PATH: Game.Config.BUILD_ITEMS.PATH.baseCost,
         CRATE: Game.Config.BUILD_ITEMS.CRATE.baseCost,
         CONVEYOR: Game.Config.BUILD_ITEMS.CONVEYOR.baseCost,
+        CONVEYOR_CROSS: Game.Config.BUILD_ITEMS.CONVEYOR_CROSS.baseCost,
+        CONVEYOR_SORTER: Game.Config.BUILD_ITEMS.CONVEYOR_SORTER.baseCost,
         SCAFFOLD: Game.Config.BUILD_ITEMS.SCAFFOLD.baseCost,
         PULLEY: Game.Config.BUILD_ITEMS.PULLEY.baseCost,
         JIB_CRANE: Game.Config.BUILD_ITEMS.JIB_CRANE.baseCost,
@@ -82,6 +84,8 @@ Game.State = {
         PATH: 0,
         CRATE: 0,
         CONVEYOR: 0,
+        CONVEYOR_CROSS: 0,
+        CONVEYOR_SORTER: 0,
         SCAFFOLD: 0,
         PULLEY: 0,
         JIB_CRANE: 0,
@@ -94,6 +98,8 @@ Game.State = {
         PATH: [],
         CRATE: [],
         CONVEYOR: [],
+        CONVEYOR_CROSS: [],
+        CONVEYOR_SORTER: [],
         SCAFFOLD: [],
         PULLEY: [],
         JIB_CRANE: [],

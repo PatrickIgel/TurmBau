@@ -12,7 +12,7 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v13',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v14',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
@@ -72,9 +72,9 @@ Game.Config = {
       }
     },
     CONVEYOR: {
-      title: 'Förderband-Kette',
+      title: 'Förderband & Kreuzung',
       stats: {
-        speed:  { label: 'Band-Geschwindigkeit',  costs: [18, 40, 85],   desc: 'Verbessert alle zusammenhängenden Förderbänder gemeinsam (St. 1–3).' }
+        speed:  { label: 'Band-Geschwindigkeit',  costs: [18, 40, 85],   desc: 'Verbessert alle zusammenhängenden Förderbänder & Kreuzungen gemeinsam (St. 1–3).' }
       }
     },
     HOIST: {
@@ -226,6 +226,24 @@ Game.Config = {
       mult: 1.1,
       comingSoon: false
     },
+    CONVEYOR_CROSS: {
+      id: 'CONVEYOR_CROSS',
+      name: 'Förderband-Kreuzung (1×1)',
+      shortName: 'KREUZUNG',
+      desc: '4-Wege-Kreuzung (Oben, Unten, Links, Rechts). Im UPGRADEN-Menü lässt sich jeder Abzweig als Eingang, Ausgang oder Gesperrt einstellen.',
+      baseCost: 24,
+      mult: 1.15,
+      comingSoon: false
+    },
+    CONVEYOR_SORTER: {
+      id: 'CONVEYOR_SORTER',
+      name: 'Sortier-Kreuzung (1×1)',
+      shortName: 'SORTIERER',
+      desc: '4-Wege-Kreuzung mit Filter-Logik: Stelle im UPGRADEN-Menü Ein-/Ausgänge ein und lenke oder blockiere gezielt bestimmte Rohstoffe je Richtung.',
+      baseCost: 75,
+      mult: 1.25,
+      comingSoon: false
+    },
     SCAFFOLD: {
       id: 'SCAFFOLD',
       name: 'Baugerüst (2×1)',
@@ -293,6 +311,15 @@ Game.Config = {
       comingSoon: false
     }
   },
+  SORTER_MATERIALS: [
+    { key: 'RAW',     label: 'Rohstein',        color: '#b0bec5' },
+    { key: 'STONE',   label: 'Polierter Stein', color: '#f5d293' },
+    { key: 'LIME',    label: 'Kalk',            color: '#eceff1' },
+    { key: 'BRONZE',  label: 'Bronze',          color: '#e0a96d' },
+    { key: 'SILVER',  label: 'Silber',          color: '#e1f5fe' },
+    { key: 'GOLD',    label: 'Gold',            color: '#ffe082' },
+    { key: 'DIAMOND', label: 'Diamant',         color: '#84ffff' }
+  ],
   HOTBAR_SLOTS: 4,
   TOWER: {
     TX: 815,

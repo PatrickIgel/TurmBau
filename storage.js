@@ -50,7 +50,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || ![8, 9, 10, 11, 12, 13].includes(saved.version)) return false;
+      if (!saved || ![8, 9, 10, 11, 12, 13, 14].includes(saved.version)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -102,10 +102,28 @@ Game.Storage = {
         }));
       }
       if (Array.isArray(saved.conveyors)) {
-        s.conveyors = saved.conveyors.map(cv => ({
-          ...cv,
-          speedLvl: Math.max(0, Math.min(3, Number(cv.speedLvl) || 0))
-        }));
+        s.conveyors = saved.conveyors.map(cv => {
+          const kind = (cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER') ? cv.kind : 'CONVEYOR';
+          const base = {
+            ...cv,
+            kind,
+            speedLvl: Math.max(0, Math.min(3, Number(cv.speedLvl) || 0))
+          };
+          if (kind === 'CONVEYOR_CROSS' || kind === 'CONVEYOR_SORTER') {
+            base.ports = Object.assign({ UP: 'NONE', RIGHT: 'OUT', DOWN: 'NONE', LEFT: 'IN' }, cv.ports || {});
+            base.inIdx = Number(cv.inIdx) || 0;
+            base.outIdx = Number(cv.outIdx) || 0;
+          }
+          if (kind === 'CONVEYOR_SORTER') {
+            base.filters = cv.filters || {
+              UP:      { mode: 'ALLOW', items: [] },
+              RIGHT:   { mode: 'ALLOW', items: [] },
+              DOWN:    { mode: 'ALLOW', items: [] },
+              LEFT:    { mode: 'ALLOW', items: [] }
+            };
+          }
+          return base;
+        });
       }
       if (saved.pathCosts && typeof saved.pathCosts === 'object') {
         s.pathCosts = saved.pathCosts;

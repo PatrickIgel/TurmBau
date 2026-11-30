@@ -216,7 +216,36 @@ Game.Entities = {
     }
   },
 
-  tryDeliverConveyorItem(cv, nextR, nextC) {
+  getItemFilterKey(item) {
+    if (!item) return null;
+    if (item.kind === 'RAW') return 'RAW';
+    if (item.kind === 'ORE_BLOCK' || item.kind === 'DUST_BASKET') return item.mat || null;
+    if (item.kind === 'PLACEABLE_BLOCK') return item.blockType || 'STONE';
+    return null;
+  },
+
+  matchesSorterPort(cv, dir, item) {
+    if (!cv || cv.kind !== 'CONVEYOR_SORTER') return true;
+    const filter = cv.filters && cv.filters[dir];
+    if (!filter || !Array.isArray(filter.items) || filter.items.length === 0) {
+      return true;
+    }
+    const key = this.getItemFilterKey(item);
+    const inList = key ? filter.items.includes(key) : false;
+    return filter.mode === 'BLOCK' ? !inList : inList;
+  },
+
+  hasExplicitAllowMatch(cv, dir, item) {
+    if (!cv || cv.kind !== 'CONVEYOR_SORTER') return false;
+    const filter = cv.filters && cv.filters[dir];
+    if (!filter || filter.mode !== 'ALLOW' || !Array.isArray(filter.items) || filter.items.length === 0) {
+      return false;
+    }
+    const key = this.getItemFilterKey(item);
+    return key ? filter.items.includes(key) : false;
+  },
+
+  tryDeliverConveyorItem(cv, nextR, nextC, moveDir = null) {
     const s = Game.State.data;
     const item = cv.item;
     if (!item) return false;
@@ -231,6 +260,20 @@ Game.Entities = {
 
     const targetConv = Game.World.getConveyorAtCell(nextR, nextC);
     if (targetConv && !targetConv.item) {
+      const isJunction = targetConv.kind === 'CONVEYOR_CROSS' || targetConv.kind === 'CONVEYOR_SORTER';
+      if (isJunction) {
+        const oppositeMap = { RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'DOWN', DOWN: 'UP' };
+        const entrySide = oppositeMap[moveDir || cv.dir];
+        const ports = targetConv.ports || {};
+        if (!entrySide || ports[entrySide] !== 'IN') {
+          return false; // Abzweig ist kein Eingang!
+        }
+        if (!this.matchesSorterPort(targetConv, entrySide, item)) {
+          return false; // Vom Eingangs-Filter abgewiesen
+        }
+        targetConv.fromDir = entrySide;
+        targetConv.toDir = null;
+      }
       targetConv.item = item;
       targetConv.progress = 0;
       cv.item = null;
@@ -294,30 +337,98 @@ Game.Entities = {
       LEFT:  [0, -1],
       UP:    [-1, 0]
     };
+    const allDirs = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 
     this.autoFillCratesFromSources();
 
+    // 1. Leere Baender / Kreuzungen ziehen Items aus benachbarten Lagerkisten an ihren Eingaengen
     for (const cv of s.conveyors) {
       if (cv.item) continue;
-      const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
-      const srcR = cv.r - dr;
-      const srcC = cv.c - dc;
-      const srcCrate = Game.World.getCrateAtCell(srcR, srcC);
-      if (srcCrate && srcCrate.items.length > 0) {
-        cv.item = srcCrate.items.shift();
-        cv.progress = 0;
+      const isJunction = cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER';
+
+      if (!isJunction) {
+        const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
+        const srcR = cv.r - dr;
+        const srcC = cv.c - dc;
+        const srcCrate = Game.World.getCrateAtCell(srcR, srcC);
+        if (srcCrate && srcCrate.items.length > 0) {
+          cv.item = srcCrate.items.shift();
+          cv.progress = 0;
+        }
+      } else {
+        const ports = cv.ports || {};
+        const inDirs = allDirs.filter(d => ports[d] === 'IN');
+        if (inDirs.length === 0) continue;
+        const startIdx = (cv.inIdx || 0) % inDirs.length;
+        for (let k = 0; k < inDirs.length; k++) {
+          const d = inDirs[(startIdx + k) % inDirs.length];
+          const [dr, dc] = dirDeltas[d];
+          const srcCrate = Game.World.getCrateAtCell(cv.r + dr, cv.c + dc);
+          if (srcCrate && srcCrate.items.length > 0) {
+            const matchIdx = srcCrate.items.findIndex(it => this.matchesSorterPort(cv, d, it));
+            if (matchIdx !== -1) {
+              cv.item = srcCrate.items.splice(matchIdx, 1)[0];
+              cv.fromDir = d;
+              cv.toDir = null;
+              cv.progress = 0;
+              cv.inIdx = (startIdx + k + 1) % inDirs.length;
+              break;
+            }
+          }
+        }
       }
     }
 
+    // 2. Items transportieren und an Ausgaengen abgeben
     for (const cv of s.conveyors) {
       if (!cv.item) continue;
+      const isJunction = cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER';
       // Foerderband-Geschwindigkeit skaliert ueber 3 Upgrade-Stufen (Zeit reduziert, entfaellt aber nie)
       const spdFactor = Game.Economy.getSpeedFactor(cv.speedLvl || 0);
       cv.progress += dt * baseSpeed * spdFactor;
-      if (cv.progress >= 1) {
-        cv.progress = 1;
-        const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
-        this.tryDeliverConveyorItem(cv, cv.r + dr, cv.c + dc);
+
+      if (!isJunction) {
+        if (cv.progress >= 1) {
+          cv.progress = 1;
+          const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
+          this.tryDeliverConveyorItem(cv, cv.r + dr, cv.c + dc, cv.dir);
+        }
+      } else {
+        const ports = cv.ports || {};
+        const outDirs = allDirs.filter(d => ports[d] === 'OUT' && this.matchesSorterPort(cv, d, cv.item));
+        if (outDirs.length === 0) {
+          if (cv.progress > 0.5) cv.progress = 0.5;
+          continue;
+        }
+
+        // Prioritaet fuer explizite ALLOW-Filter beim Sortierer, sonst Round-Robin
+        const startOut = (cv.outIdx || 0) % outDirs.length;
+        const ordered = [];
+        for (let k = 0; k < outDirs.length; k++) {
+          ordered.push(outDirs[(startOut + k) % outDirs.length]);
+        }
+        if (cv.kind === 'CONVEYOR_SORTER') {
+          ordered.sort((a, b) => {
+            const pa = this.hasExplicitAllowMatch(cv, a, cv.item) ? 0 : 1;
+            const pb = this.hasExplicitAllowMatch(cv, b, cv.item) ? 0 : 1;
+            return pa - pb;
+          });
+        }
+        cv.toDir = ordered[0];
+
+        if (cv.progress >= 1) {
+          cv.progress = 1;
+          for (const outD of ordered) {
+            const [dr, dc] = dirDeltas[outD];
+            if (this.tryDeliverConveyorItem(cv, cv.r + dr, cv.c + dc, outD)) {
+              const chosenPos = outDirs.indexOf(outD);
+              cv.outIdx = ((chosenPos !== -1 ? chosenPos : startOut) + 1) % outDirs.length;
+              cv.fromDir = null;
+              cv.toDir = null;
+              break;
+            }
+          }
+        }
       }
     }
   },

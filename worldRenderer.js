@@ -80,23 +80,95 @@ Game.WorldRenderer = {
       }
     }
 
-    // 3. 1x1 Foerderbaender zeichnen
+    // 3. 1x1 Foerderbaender, Kreuzungen & Sortier-Kreuzungen zeichnen
     const dirDeltas = { RIGHT: [1, 0], DOWN: [0, 1], LEFT: [-1, 0], UP: [0, -1] };
+    const oppositeDir = { RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'DOWN', DOWN: 'UP' };
+    const matColorMap = {};
+    for (const m of (Game.Config.SORTER_MATERIALS || [])) matColorMap[m.key] = m.color;
+
     for (const cv of s.conveyors) {
       const wx = GX + cv.c * TILE;
       const wy = GY + cv.r * TILE;
-      drawBox(ctx, wx + 2, wy + 2, 0, TILE - 4, TILE - 4, 4, '#263238', '#455a64');
-      const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
-      const arrowColors = ['#00e5ff', '#76ff03', '#ffd54f', '#ea80fc'];
-      this.drawDirectionArrow(ctx, center.x, center.y, cv.dir, arrowColors[cv.speedLvl || 0] || '#00e5ff');
+      const isSorter = cv.kind === 'CONVEYOR_SORTER';
+      const isCross = cv.kind === 'CONVEYOR_CROSS' || isSorter;
 
-      if (cv.item) {
-        const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
-        const offset = (cv.progress - 0.5) * (TILE * 0.7);
-        const ix = wx + TILE / 2 + dx * offset - 6;
-        const iy = wy + TILE / 2 + dy * offset - 6;
-        const cols = this.getItemColors(cv.item);
-        drawBox(ctx, ix, iy, 4, 12, 12, 8, cols.front, cols.top);
+      if (!isCross) {
+        drawBox(ctx, wx + 2, wy + 2, 0, TILE - 4, TILE - 4, 4, '#263238', '#455a64');
+        const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
+        const arrowColors = ['#00e5ff', '#76ff03', '#ffd54f', '#ea80fc'];
+        this.drawDirectionArrow(ctx, center.x, center.y, cv.dir, arrowColors[cv.speedLvl || 0] || '#00e5ff');
+
+        if (cv.item) {
+          const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
+          const offset = (cv.progress - 0.5) * (TILE * 0.7);
+          const ix = wx + TILE / 2 + dx * offset - 6;
+          const iy = wy + TILE / 2 + dy * offset - 6;
+          const cols = this.getItemColors(cv.item);
+          drawBox(ctx, ix, iy, 4, 12, 12, 8, cols.front, cols.top);
+        }
+      } else {
+        // 4-Wege-Kreuzung oder Sortier-Kreuzung
+        drawBox(
+          ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 5,
+          isSorter ? '#4a148c' : '#1c313a',
+          isSorter ? '#8e24aa' : '#546e7a'
+        );
+        const center = toScreen(wx + TILE / 2, wy + TILE / 2, 5);
+        const ports = cv.ports || { UP: 'NONE', RIGHT: 'OUT', DOWN: 'NONE', LEFT: 'IN' };
+
+        // Zentraler Knotenpunkt
+        ctx.save();
+        ctx.fillStyle = isSorter ? '#ffd54f' : '#263238';
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        for (const [dKey, [dx, dy]] of Object.entries(dirDeltas)) {
+          const mode = ports[dKey] || 'NONE';
+          const px = center.x + dx * 8.5;
+          const py = center.y + dy * 8.5 * YSCALE;
+          if (mode === 'IN') {
+            this.drawDirectionArrow(ctx, px, py, oppositeDir[dKey], '#69f0ae');
+          } else if (mode === 'OUT') {
+            this.drawDirectionArrow(ctx, px, py, dKey, '#ffd54f');
+          } else {
+            ctx.fillStyle = '#111';
+            ctx.fillRect(px - 2, py - 2, 4, 4);
+          }
+
+          // Filter-Farbpunkt fuer Sortier-Kreuzung anzeigen
+          if (isSorter && mode !== 'NONE' && cv.filters && cv.filters[dKey] && cv.filters[dKey].items.length > 0) {
+            const firstMat = cv.filters[dKey].items[0];
+            ctx.save();
+            ctx.fillStyle = cv.filters[dKey].mode === 'BLOCK' ? '#ff5252' : (matColorMap[firstMat] || '#fff');
+            ctx.strokeStyle = '#111';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(center.x + dx * 4.5, center.y + dy * 4.5 * YSCALE, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        if (cv.item) {
+          let ix = wx + TILE / 2 - 6;
+          let iy = wy + TILE / 2 - 6;
+          if (cv.progress < 0.5 && cv.fromDir && dirDeltas[cv.fromDir]) {
+            const [fdx, fdy] = dirDeltas[cv.fromDir];
+            const frac = (0.5 - cv.progress) * 2 * (TILE * 0.36);
+            ix += fdx * frac;
+            iy += fdy * frac;
+          } else if (cv.progress >= 0.5 && cv.toDir && dirDeltas[cv.toDir]) {
+            const [tdx, tdy] = dirDeltas[cv.toDir];
+            const frac = (cv.progress - 0.5) * 2 * (TILE * 0.36);
+            ix += tdx * frac;
+            iy += tdy * frac;
+          }
+          const cols = this.getItemColors(cv.item);
+          drawBox(ctx, ix, iy, 5, 12, 12, 8, cols.front, cols.top);
+        }
       }
     }
 
@@ -186,7 +258,7 @@ Game.WorldRenderer = {
       ctx.lineWidth = 2.5;
       ctx.strokeRect(px, py, pw, ph);
 
-      if (preview.key === 'CONVEYOR') {
+      if (preview.key === 'CONVEYOR' || preview.key === 'CONVEYOR_CROSS' || preview.key === 'CONVEYOR_SORTER') {
         this.drawDirectionArrow(ctx, px + pw / 2, py + ph / 2, preview.dir, preview.valid ? '#00e5ff' : '#e53935');
       }
     }

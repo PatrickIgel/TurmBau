@@ -283,6 +283,139 @@ canvas {
   box-shadow: 0 1px 0 #111;
 }
 
+/* Kreuzung & Sortier-Konfiguration im Upgraden-Menue */
+.junction-config-box {
+  background: #1c2529;
+  border: 2px solid #546e7a;
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.junction-config-box.sorter-box {
+  border-color: #ba68c8;
+}
+
+.junction-config-title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffd54f;
+}
+
+.junction-config-sub {
+  font-size: 11px;
+  color: #cfd8dc;
+  line-height: 1.35;
+}
+
+.junction-port-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.junction-port-btn {
+  border: 2px solid #111;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 2px 0 #111;
+}
+
+.junction-port-btn.port-none {
+  background: #37474f;
+  color: #b0bec5;
+}
+
+.junction-port-btn.port-in {
+  background: #1b5e20;
+  border-color: #69f0ae;
+  color: #e8f5e9;
+}
+
+.junction-port-btn.port-out {
+  background: #e65100;
+  border-color: #ffd54f;
+  color: #fffde7;
+}
+
+.sorter-dir-row {
+  background: #263238;
+  border: 2px solid #111;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sorter-dir-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #eceff1;
+}
+
+.sorter-mode-btn {
+  border: 2px solid #111;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  cursor: pointer;
+  color: #fff;
+}
+
+.sorter-mode-btn.allow {
+  background: #0277bd;
+}
+
+.sorter-mode-btn.block {
+  background: #c62828;
+}
+
+.sorter-mat-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sorter-mat-chip {
+  background: #37474f;
+  color: #cfd8dc;
+  border: 2px solid #111;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sorter-mat-chip.active {
+  background: #2e7d32;
+  border-color: #a5d6a7;
+  color: #fff;
+}
+
+.sorter-mat-chip.active.block-mode {
+  background: #b71c1c;
+  border-color: #ff8a80;
+  color: #fff;
+}
+
 /* Modal Styles */
 .modal-backdrop {
   position: fixed;
@@ -735,6 +868,14 @@ canvas {
 
 .hotbar-icon.conveyor {
   background: #00acc1;
+}
+
+.hotbar-icon.conveyor_cross {
+  background: radial-gradient(circle, #ffd54f 0 4px, #546e7a 4px 100%);
+}
+
+.hotbar-icon.conveyor_sorter {
+  background: radial-gradient(circle, #ffd54f 0 4px, #8e24aa 4px 100%);
 }
 
 .hotbar-icon.crusher {

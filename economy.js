@@ -81,6 +81,46 @@ Game.Economy = {
     return true;
   },
 
+  cycleJunctionPort(cv, dir) {
+    if (!cv || (cv.kind !== 'CONVEYOR_CROSS' && cv.kind !== 'CONVEYOR_SORTER')) return false;
+    if (!cv.ports) cv.ports = { UP: 'NONE', RIGHT: 'OUT', DOWN: 'NONE', LEFT: 'IN' };
+    const order = ['NONE', 'IN', 'OUT'];
+    const cur = cv.ports[dir] || 'NONE';
+    cv.ports[dir] = order[(order.indexOf(cur) + 1) % order.length];
+    Game.Audio.beep(520, 0.05);
+    Game.HUD.renderUpgradeModal();
+    Game.Storage.save();
+    return true;
+  },
+
+  toggleSorterFilterMode(cv, dir) {
+    if (!cv || cv.kind !== 'CONVEYOR_SORTER') return false;
+    if (!cv.filters) cv.filters = {};
+    if (!cv.filters[dir]) cv.filters[dir] = { mode: 'ALLOW', items: [] };
+    cv.filters[dir].mode = cv.filters[dir].mode === 'BLOCK' ? 'ALLOW' : 'BLOCK';
+    Game.Audio.beep(560, 0.05);
+    Game.HUD.renderUpgradeModal();
+    Game.Storage.save();
+    return true;
+  },
+
+  toggleSorterFilterMaterial(cv, dir, matKey) {
+    if (!cv || cv.kind !== 'CONVEYOR_SORTER') return false;
+    if (!cv.filters) cv.filters = {};
+    if (!cv.filters[dir]) cv.filters[dir] = { mode: 'ALLOW', items: [] };
+    const list = cv.filters[dir].items;
+    const idx = list.indexOf(matKey);
+    if (idx === -1) {
+      list.push(matKey);
+    } else {
+      list.splice(idx, 1);
+    }
+    Game.Audio.beep(600, 0.04);
+    Game.HUD.renderUpgradeModal();
+    Game.Storage.save();
+    return true;
+  },
+
   upgradeBuildingTarget(target, statKey) {
     const s = Game.State.data;
     if (!target) return false;

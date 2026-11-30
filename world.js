@@ -224,9 +224,9 @@ Game.World = {
       return { key: 'CRATE', c, r, w: 1, h: 1, valid };
     }
 
-    if (key === 'CONVEYOR') {
+    if (key === 'CONVEYOR' || key === 'CONVEYOR_CROSS' || key === 'CONVEYOR_SORTER') {
       const valid = !this.isCellOccupiedByStructure(r, c) && !Game.Pathfinding.isMineZoneCell(r, c);
-      return { key: 'CONVEYOR', c, r, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
+      return { key, c, r, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
     }
 
     if (key === 'PULLEY' || key === 'JIB_CRANE' || key === 'FREIGHT_LIFT') {
@@ -343,19 +343,44 @@ Game.World = {
       return true;
     }
 
-    if (key === 'CONVEYOR') {
+    if (key === 'CONVEYOR' || key === 'CONVEYOR_CROSS' || key === 'CONVEYOR_SORTER') {
       // Uebernimmt das Upgrade-Level der zusammenhaengenden Kette an dieser Stelle (oder 0 falls alleinstehend)
       const inheritedSpeedLvl = this.getAdjacentConveyorChainLevel(preview.r, preview.c);
+      const outDir = preview.dir || 'RIGHT';
+      const oppositeMap = { RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'DOWN', DOWN: 'UP' };
+      const inDir = oppositeMap[outDir] || 'LEFT';
+
       const newConv = {
         id: s.nextConveyorId++,
+        kind: key,
         c: preview.c,
         r: preview.r,
-        dir: preview.dir || 'RIGHT',
+        dir: outDir,
         item: null,
         progress: 0,
         paidCost,
         speedLvl: inheritedSpeedLvl
       };
+
+      if (key === 'CONVEYOR_CROSS' || key === 'CONVEYOR_SORTER') {
+        newConv.ports = { UP: 'NONE', RIGHT: 'NONE', DOWN: 'NONE', LEFT: 'NONE' };
+        newConv.ports[inDir] = 'IN';
+        newConv.ports[outDir] = 'OUT';
+        newConv.fromDir = inDir;
+        newConv.toDir = outDir;
+        newConv.inIdx = 0;
+        newConv.outIdx = 0;
+      }
+
+      if (key === 'CONVEYOR_SORTER') {
+        newConv.filters = {
+          UP:    { mode: 'ALLOW', items: [] },
+          RIGHT: { mode: 'ALLOW', items: [] },
+          DOWN:  { mode: 'ALLOW', items: [] },
+          LEFT:  { mode: 'ALLOW', items: [] }
+        };
+      }
+
       s.conveyors.push(newConv);
 
       // Falls zwei Ketten durch das neue Band verbunden werden, gleicht sich die Kette auf das Level an
@@ -368,7 +393,7 @@ Game.World = {
         }
       }
 
-      s.inventory.CONVEYOR--;
+      s.inventory[key]--;
       this.syncHotbarSlots();
       Game.Audio.beep(440, 0.06);
       Game.HUD.renderHotbar();
@@ -580,15 +605,19 @@ Game.World = {
       };
     }
 
-    // 7. 1x1 Foerderband (verbessert die gesamte zusammenhaengende Kette)
+    // 7. 1x1 Foerderband / Kreuzung / Sortierer (verbessert die gesamte zusammenhaengende Kette)
     const cv = this.getConveyorAtCell(r, c);
     if (cv) {
       const chain = this.getConnectedConveyorChain(cv);
+      let label = `Förderband-Kette (${chain.length} Bänder)`;
+      if (cv.kind === 'CONVEYOR_CROSS') label = `Förderband-Kreuzung #${cv.id}`;
+      if (cv.kind === 'CONVEYOR_SORTER') label = `Sortier-Kreuzung #${cv.id}`;
       return {
         kind: 'CONVEYOR',
+        subKind: cv.kind || 'CONVEYOR',
         ref: cv,
         chain,
-        label: `Förderband-Kette (${chain.length} Bänder)`,
+        label,
         c: cv.c,
         r: cv.r,
         w: 1,
@@ -645,7 +674,7 @@ Game.World = {
     return null;
   },
 
-  // Nimmt ein Foerderband aus der Kette ins Inventar auf -> es verliert sofort seine Upgrades!
+  // Nimmt ein Foerderband / eine Kreuzung aus der Kette ins Inventar auf -> verliert Upgrades!
   pickupConveyorToInventory(cv) {
     const s = Game.State.data;
     if (!cv) return false;
@@ -653,15 +682,16 @@ Game.World = {
     if (idx === -1) return false;
 
     const removed = s.conveyors[idx];
+    const itemKey = (removed.kind === 'CONVEYOR_CROSS' || removed.kind === 'CONVEYOR_SORTER') ? removed.kind : 'CONVEYOR';
     this.handleConveyorRemovedFromChain(removed);
     s.conveyors.splice(idx, 1);
 
-    s.inventory.CONVEYOR = (s.inventory.CONVEYOR || 0) + 1;
-    if (!Array.isArray(s.inventoryCosts.CONVEYOR)) s.inventoryCosts.CONVEYOR = [];
-    s.inventoryCosts.CONVEYOR.push(removed.paidCost || Game.Config.BUILD_ITEMS.CONVEYOR.baseCost);
+    s.inventory[itemKey] = (s.inventory[itemKey] || 0) + 1;
+    if (!Array.isArray(s.inventoryCosts[itemKey])) s.inventoryCosts[itemKey] = [];
+    s.inventoryCosts[itemKey].push(removed.paidCost || Game.Config.BUILD_ITEMS[itemKey].baseCost);
 
     this.syncHotbarSlots();
-    const bandSlot = s.hotbarSlots.indexOf('CONVEYOR');
+    const bandSlot = s.hotbarSlots.indexOf(itemKey);
     if (bandSlot !== -1) s.selectedHotbarSlot = bandSlot + 1;
 
     s.inspectedTarget = null;
@@ -729,11 +759,12 @@ Game.World = {
       }
     }
 
-    // 4. 1x1 Foerderband
+    // 4. 1x1 Foerderband / Kreuzung / Sortierer
     const cvIdx = s.conveyors.findIndex(cv => cv.r === r && cv.c === c);
     if (cvIdx !== -1) {
       const cv = s.conveyors[cvIdx];
-      const paid = cv.paidCost || BUILD_ITEMS.CONVEYOR.baseCost;
+      const itemKey = (cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER') ? cv.kind : 'CONVEYOR';
+      const paid = cv.paidCost || BUILD_ITEMS[itemKey].baseCost;
       return {
         type: 'CONVEYOR',
         index: cvIdx,
@@ -922,6 +953,10 @@ Game.World = {
     if (c >= 0 && c < COLS && r >= 0 && r < ROWS) {
       const cv = this.getConveyorAtCell(r, c);
       if (cv) {
+        if (cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER') {
+          Game.Audio.beep(520, 0.04);
+          return;
+        }
         const idx = this.DIR_ORDER.indexOf(cv.dir);
         cv.dir = this.DIR_ORDER[(idx + 1) % this.DIR_ORDER.length];
         Game.Audio.beep(520, 0.04);
