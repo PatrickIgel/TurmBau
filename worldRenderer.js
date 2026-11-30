@@ -99,6 +99,132 @@ Game.WorldRenderer = {
     drawPortCell(ports.outCell, ports.outDir, false);
   },
 
+  drawQuarry(ctx, s, rawDef) {
+    const { drawBox, toScreen } = Game.Projection;
+    const { OX, OY, YSCALE } = Game.Config;
+
+    // 1. Subtiler 2.5D-Bodenschatten & Steinbruch-Geroellbett unter der Felswand (10, 45, 58x495)
+    ctx.save();
+    ctx.fillStyle = 'rgba(13, 15, 18, 0.22)';
+    ctx.fillRect(OX + 6, OY + 42 * YSCALE, 68, 504 * YSCALE);
+
+    // Holz-Abgrenzung / Ladeplatz-Fundament fuer das Rohstein-Lager (wx: 76..136, wy: 45..540)
+    drawBox(ctx, 76, 45, 0, 62, 495, 3, '#4e342e', '#6d4c41');
+
+    // Dezente Holzschwellen & Markierungen fuer die 12 Lager-Reihen
+    ctx.fillStyle = 'rgba(13, 15, 18, 0.28)';
+    for (let row = 0; row < 12; row++) {
+      const sy = OY + (51 + row * 38) * YSCALE - 3;
+      ctx.fillRect(OX + 81, sy, 52, 2);
+    }
+    ctx.restore();
+
+    // 2. Haupt-Felsmassiv (Grundsockel z=0..24) - exakte Aussenmasse (10, 45, 58, 495)
+    drawBox(ctx, 10, 45, 0, 58, 495, 24, '#37474f', '#546e7a');
+
+    // 3. Zweite Fels-Terrasse (z=24..42, leicht nach links abgestuft fuer echte 2.5D-Tiefe)
+    drawBox(ctx, 10, 48, 24, 46, 488, 18, '#455a64', '#78909c');
+
+    // 4. Obere Felskrone & Abbruchkanten (z=42..56, in 3 organischen Fels-Sektoren)
+    drawBox(ctx, 10, 54, 42, 34, 145, 14, '#546e7a', '#90a4ae');
+    drawBox(ctx, 10, 218, 42, 36, 158, 15, '#4f6570', '#8fa3ad');
+    drawBox(ctx, 10, 396, 42, 32, 132, 13, '#546e7a', '#90a4ae');
+
+    // 5. Vektor-Felsrisse, Schichten & Highlights an der Steinbruch-Wand
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const rockCuts = [105, 198, 285, 376, 462];
+    for (const ry of rockCuts) {
+      const pFront = toScreen(14, ry, 24);
+      ctx.strokeStyle = '#1c2529';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(pFront.x, pFront.y);
+      ctx.lineTo(pFront.x + 22, pFront.y + 8);
+      ctx.lineTo(pFront.x + 48, pFront.y + 4);
+      ctx.stroke();
+
+      // Heller Kantenakzent unter dem Riss
+      ctx.strokeStyle = 'rgba(207, 216, 220, 0.28)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pFront.x + 2, pFront.y + 2);
+      ctx.lineTo(pFront.x + 22, pFront.y + 10);
+      ctx.lineTo(pFront.x + 46, pFront.y + 6);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 6. Drei eingehauene Stollen-Nischen mit Holzbalken-Stuetzen (Gruben-Architektur)
+    const alcoveYs = [110, 265, 420];
+    for (const ay of alcoveYs) {
+      // Dunkle Felsnische an der Vorderkante der Felswand
+      drawBox(ctx, 44, ay, 0, 24, 56, 22, '#1c2529', '#263238');
+      // Linker & rechter Holz-Stuetzpfosten + Querbalken oben
+      drawBox(ctx, 59, ay + 2, 0, 7, 6, 23, '#4e342e', '#795548');
+      drawBox(ctx, 59, ay + 48, 0, 7, 6, 23, '#4e342e', '#795548');
+      drawBox(ctx, 58, ay, 21, 9, 56, 5, '#5d4037', '#8d6e63');
+      // Kleine Holzrutsche zum Lagerplatz
+      drawBox(ctx, 66, ay + 16, 2, 12, 24, 3, '#6d4c41', '#a1887f');
+    }
+
+    // 7. Kleiner Holz-Schwenkkran / Hebebock auf der mittleren Fels-Terrasse
+    const craneZ = 42;
+    drawBox(ctx, 30, 248, craneZ, 12, 12, 4, '#3e2723', '#6d4c41');
+    drawBox(ctx, 33, 251, craneZ + 4, 6, 6, 24, '#5d4037', '#8d6e63');
+    // Ausleger nach rechts ueber die Abbruchkante
+    drawBox(ctx, 32, 251, craneZ + 25, 36, 6, 5, '#6d4c41', '#a1887f');
+    // Seil & Haken
+    const pulleyTop = toScreen(65, 254, craneZ + 25);
+    const hookBottom = toScreen(65, 254, 16);
+    ctx.save();
+    ctx.strokeStyle = '#ffd54f';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(pulleyTop.x, pulleyTop.y);
+    ctx.lineTo(hookBottom.x, hookBottom.y);
+    ctx.stroke();
+    ctx.fillStyle = '#263238';
+    ctx.strokeStyle = '#0d0f12';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pulleyTop.x, pulleyTop.y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ff9800';
+    ctx.fillRect(hookBottom.x - 3, hookBottom.y - 2, 6, 5);
+    ctx.strokeRect(hookBottom.x - 3, hookBottom.y - 2, 6, 5);
+    ctx.restore();
+
+    // 8. Kompaktes Schild & Status-Anzeige am oberen Steinbruch-Kopf
+    const titlePos = toScreen(12, 42, 58);
+    ctx.save();
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = '#0d0f12';
+    ctx.fillText(`STEINBRUCH (${s.quarry.rawStored})`, titlePos.x + 1, titlePos.y + 1);
+    ctx.fillStyle = '#ffd54f';
+    ctx.fillText(`STEINBRUCH (${s.quarry.rawStored})`, titlePos.x, titlePos.y);
+
+    // Fortschrittsbalken, falls gerade abgebaut wird
+    if (s.quarry.progress > 0) {
+      const barPos = toScreen(14, 48, 56);
+      ctx.fillStyle = '#0d0f12';
+      ctx.fillRect(barPos.x, barPos.y + 3, 50, 6);
+      ctx.fillStyle = '#ffd54f';
+      ctx.fillRect(barPos.x + 1, barPos.y + 4, 48 * Math.min(1, s.quarry.progress), 4);
+    }
+    ctx.restore();
+
+    // 9. Quadratisches Rohstein-Lager (exakte Positionen beibehalten)
+    for (let i = 0; i < s.quarry.rawStored; i++) {
+      const col = i % 2;
+      const row = Math.floor((i % 24) / 2);
+      const lvl = Math.floor(i / 24);
+      drawBox(ctx, 84 + col * 24, 54 + row * 38, 3 + lvl * 12, 20, 20, 11, rawDef.front, rawDef.top, 'RAW');
+    }
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
@@ -110,14 +236,8 @@ Game.WorldRenderer = {
     ctx.fillStyle = '#7cb342';
     ctx.fillRect(0, 0, W, H);
 
-    // 1. Steinbruch & quadratisches Rohstein-Lager (Links)
-    drawBox(ctx, 10, 45, 0, 58, 495, 50, '#455a64', '#78909c');
-    for (let i = 0; i < s.quarry.rawStored; i++) {
-      const col = i % 2;
-      const row = Math.floor((i % 24) / 2);
-      const lvl = Math.floor(i / 24);
-      drawBox(ctx, 84 + col * 24, 54 + row * 38, lvl * 12, 20, 20, 11, rawDef.front, rawDef.top, 'RAW');
-    }
+    // 1. Aufgewerteter 2.5D-Steinbruch & Rohstein-Lager (Links)
+    WR.drawQuarry(ctx, s, rawDef);
 
     // 2. Quadratisches Boden-Raster & Wege (ab Reihe 2)
     for (let r = 2; r < ROWS; r++) {
