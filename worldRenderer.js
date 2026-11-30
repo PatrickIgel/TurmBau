@@ -1092,6 +1092,161 @@ Game.WorldRenderer = {
     }
   },
 
+  drawTerrainAndGrid(ctx, s) {
+    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES } = Game.Config;
+
+    // 1. Weicher 2.5D-Gelaendeverlauf statt flacher Einfarbigkeit
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, '#7eb446');
+    bgGrad.addColorStop(0.45, '#73a93d');
+    bgGrad.addColorStop(1, '#669934');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Sanfter Gelaendeschatten unter der oberen Minen-Felswand
+    const ridgeY = Math.round(OY + (GY + 2 * TILE) * YSCALE);
+    const ridgeGrad = ctx.createLinearGradient(0, ridgeY - 14, 0, ridgeY + 18);
+    ridgeGrad.addColorStop(0, 'rgba(18, 28, 16, 0.18)');
+    ridgeGrad.addColorStop(1, 'rgba(18, 28, 16, 0)');
+    ctx.fillStyle = ridgeGrad;
+    ctx.fillRect(0, ridgeY - 14, W, 32);
+
+    // Exakte, pixelgenaue Bildschirmgrenzen des Spielfeld-Rasters (ab Reihe 2)
+    const startRow = 2;
+    const gridX1 = Math.round(OX + GX);
+    const gridY1 = Math.round(OY + (GY + startRow * TILE) * YSCALE);
+    const gridX2 = Math.round(OX + GX + COLS * TILE);
+    const gridY2 = Math.round(OY + (GY + ROWS * TILE) * YSCALE);
+    const gridW = gridX2 - gridX1;
+    const gridH = gridY2 - gridY1;
+
+    ctx.save();
+
+    // 2. Dezenter Erd- & Steinrahmen um das Bau-Areal fuer klare 2.5D-Einbettung
+    ctx.fillStyle = 'rgba(24, 36, 20, 0.14)';
+    ctx.fillRect(gridX1 - 3, gridY1 - 2, gridW + 6, gridH + 5);
+
+    // 3. Schachbrett-Mikrotoenung & nahtlose Pflasterwege auf ganzen Pixelkoordinaten
+    for (let r = startRow; r < ROWS; r++) {
+      const y1 = Math.round(OY + (GY + r * TILE) * YSCALE);
+      const y2 = Math.round(OY + (GY + (r + 1) * TILE) * YSCALE);
+      const ch = y2 - y1;
+
+      for (let c = 0; c < COLS; c++) {
+        if (Game.Pathfinding.isStationCell(r, c)) continue;
+        const x1 = Math.round(OX + GX + c * TILE);
+        const x2 = Math.round(OX + GX + (c + 1) * TILE);
+        const cw = x2 - x1;
+        const cell = s.grid[r][c];
+
+        if (cell === TILES.PATH) {
+          // Heller, warmer Naturstein-/Kiesweg
+          ctx.fillStyle = ((r + c) % 2 === 0) ? '#dad0c6' : '#d3c8bd';
+          ctx.fillRect(x1, y1, cw, ch);
+
+          // Dezente Pflasterfugen & Bordsteinkanten nur an Uebergaengen zur Wiese
+          const isPathAt = (rr, cc) => (
+            rr >= startRow && rr < ROWS && cc >= 0 && cc < COLS &&
+            !Game.Pathfinding.isStationCell(rr, cc) &&
+            s.grid[rr][cc] === TILES.PATH
+          );
+
+          ctx.fillStyle = 'rgba(78, 52, 46, 0.24)';
+          if (!isPathAt(r - 1, c)) ctx.fillRect(x1, y1, cw, 1.5);
+          if (!isPathAt(r + 1, c)) ctx.fillRect(x1, y2 - 1.5, cw, 1.5);
+          if (!isPathAt(r, c - 1)) ctx.fillRect(x1, y1, 1.5, ch);
+          if (!isPathAt(r, c + 1)) ctx.fillRect(x2 - 1.5, y1, 1.5, ch);
+
+          // Subtiles Stein-Highlight im Inneren
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.fillRect(x1 + 3, y1 + 2, cw - 6, 1);
+        } else {
+          // Sehr feines Schachbrett-Muster auf der Bauflaeche zur besseren Orientierung
+          if ((r + c) % 2 === 0) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+            ctx.fillRect(x1, y1, cw, ch);
+          } else {
+            ctx.fillStyle = 'rgba(15, 28, 16, 0.03)';
+            ctx.fillRect(x1, y1, cw, ch);
+          }
+        }
+      }
+    }
+
+    // 4. Gestochen scharfe 1px-Rasterlinien (+0.5 Pixel-Offset verhindert Subpixel-Unschaerfe & Doppel-Linien)
+    ctx.strokeStyle = 'rgba(22, 38, 24, 0.13)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+
+    // Horizontale Linien
+    for (let r = startRow; r <= ROWS; r++) {
+      const y = Math.round(OY + (GY + r * TILE) * YSCALE) + 0.5;
+      let segStart = null;
+      for (let c = 0; c < COLS; c++) {
+        const blockedAbove = r > startRow && Game.Pathfinding.isStationCell(r - 1, c);
+        const blockedBelow = r < ROWS && Game.Pathfinding.isStationCell(r, c);
+        const skip = blockedAbove && blockedBelow;
+        if (!skip && segStart === null) {
+          segStart = Math.round(OX + GX + c * TILE);
+        } else if (skip && segStart !== null) {
+          ctx.moveTo(segStart, y);
+          ctx.lineTo(Math.round(OX + GX + c * TILE), y);
+          segStart = null;
+        }
+      }
+      if (segStart !== null) {
+        ctx.moveTo(segStart, y);
+        ctx.lineTo(gridX2, y);
+      }
+    }
+
+    // Vertikale Linien
+    for (let c = 0; c <= COLS; c++) {
+      const x = Math.round(OX + GX + c * TILE) + 0.5;
+      let segStart = null;
+      for (let r = startRow; r < ROWS; r++) {
+        const blockedLeft = c > 0 && Game.Pathfinding.isStationCell(r, c - 1);
+        const blockedRight = c < COLS && Game.Pathfinding.isStationCell(r, c);
+        const skip = blockedLeft && blockedRight;
+        if (!skip && segStart === null) {
+          segStart = Math.round(OY + (GY + r * TILE) * YSCALE);
+        } else if (skip && segStart !== null) {
+          ctx.moveTo(x, segStart);
+          ctx.lineTo(x, Math.round(OY + (GY + r * TILE) * YSCALE));
+          segStart = null;
+        }
+      }
+      if (segStart !== null) {
+        ctx.moveTo(x, segStart);
+        ctx.lineTo(x, gridY2);
+      }
+    }
+    ctx.stroke();
+
+    // 5. Feine Kreuzungspunkte an den Raster-Schnittpunkten (sauberer Bauplan-Look)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    for (let r = startRow + 1; r < ROWS; r++) {
+      const py = Math.round(OY + (GY + r * TILE) * YSCALE);
+      for (let c = 1; c < COLS; c++) {
+        if (
+          Game.Pathfinding.isStationCell(r - 1, c - 1) ||
+          Game.Pathfinding.isStationCell(r - 1, c) ||
+          Game.Pathfinding.isStationCell(r, c - 1) ||
+          Game.Pathfinding.isStationCell(r, c)
+        ) continue;
+        const px = Math.round(OX + GX + c * TILE);
+        ctx.fillRect(px, py, 1, 1);
+      }
+    }
+
+    // 6. Dezente Aussenlinie um das gesamte Spielfeld
+    ctx.strokeStyle = 'rgba(22, 38, 24, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(gridX1 + 0.5, gridY1 + 0.5, gridW - 1, gridH - 1);
+
+    ctx.restore();
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
@@ -1100,33 +1255,11 @@ Game.WorldRenderer = {
     const rawDef = BLOCK_TYPES.RAW;
     const stoneDef = BLOCK_TYPES.STONE;
 
-    ctx.fillStyle = '#7cb342';
-    ctx.fillRect(0, 0, W, H);
+    // 1. Sauberer 2.5D-Gelaendehintergrund, Wege & pixelgenaues Bau-Raster
+    WR.drawTerrainAndGrid(ctx, s);
 
-    // 1. Aufgewerteter 2.5D-Steinbruch & Rohstein-Lager (Links)
+    // 2. Aufgewerteter 2.5D-Steinbruch & Rohstein-Lager (Links)
     WR.drawQuarry(ctx, s, rawDef);
-
-    // 2. Quadratisches Boden-Raster & Wege (ab Reihe 2)
-    for (let r = 2; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        if (Game.Pathfinding.isStationCell(r, c)) continue;
-        const wx = GX + c * TILE;
-        const wy = GY + r * TILE;
-        const cell = s.grid[r][c];
-        const sx = OX + wx;
-        const sy = OY + wy * YSCALE;
-        const sh = TILE * YSCALE;
-
-        if (cell === TILES.PATH) {
-          ctx.fillStyle = '#d7ccc8';
-          ctx.fillRect(sx, sy, TILE, sh);
-        }
-
-        ctx.strokeStyle = 'rgba(0,0,0,0.16)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(sx, sy, TILE, sh);
-      }
-    }
 
     // 3. 1x1 Foerderbaender, Kreuzungen & Sortier-Kreuzungen im 2.5D-Grubenholz- & Eisen-Stil
     WR.drawConveyors(ctx, s, WR);
