@@ -4,6 +4,35 @@ Game.HUD = {
   timer: 0,
   helperTab: 'HIRE',
   selectedHelperId: null,
+  incomeEvents: [],
+  incomeWindowStart: performance.now(),
+
+  recordIncome(amount) {
+    if (!amount || amount <= 0) return;
+    const now = performance.now();
+    this.incomeEvents.push({ t: now, amount });
+    const cutoff = now - 60000;
+    while (this.incomeEvents.length > 0 && this.incomeEvents[0].t < cutoff) {
+      this.incomeEvents.shift();
+    }
+  },
+
+  resetIncomeTracker() {
+    this.incomeEvents = [];
+    this.incomeWindowStart = performance.now();
+  },
+
+  getAverageIncomePerMinute() {
+    const now = performance.now();
+    const cutoff = now - 60000;
+    while (this.incomeEvents.length > 0 && this.incomeEvents[0].t < cutoff) {
+      this.incomeEvents.shift();
+    }
+    if (this.incomeEvents.length === 0) return 0;
+    const total = this.incomeEvents.reduce((sum, ev) => sum + ev.amount, 0);
+    const elapsedSec = Math.min(60, Math.max(10, (now - this.incomeWindowStart) / 1000));
+    return (total / elapsedSec) * 60;
+  },
 
   closeAllModals() {
     this.closeSettingsModal();
@@ -656,14 +685,16 @@ Game.HUD = {
       scaffoldEl.style.color = curScaffold < reqScaffold ? '#ff8a65' : '#a5d6a7';
     }
 
-    const hoistEl = document.getElementById('hoistTxt');
-    if (hoistEl) {
-      const hStage = (s.tower && s.tower.hoistStage) || 0;
-      const hDef = Game.Economy.getHoistStageDef(hStage);
-      hoistEl.textContent = `St.${hStage} ${hDef.shortName}`;
-    }
-
     document.getElementById('moneyTxt').textContent = s.money.toLocaleString('de-DE') + ' EUR';
+    const incomeEl = document.getElementById('incomeTxt');
+    if (incomeEl) {
+      const avgIncome = this.getAverageIncomePerMinute();
+      const formattedIncome = avgIncome.toLocaleString('de-DE', {
+        minimumFractionDigits: avgIncome > 0 && avgIncome < 10 ? 1 : 0,
+        maximumFractionDigits: avgIncome < 10 ? 1 : 0
+      });
+      incomeEl.textContent = `${formattedIncome} EUR/Min`;
+    }
     document.getElementById('floorTxt').textContent = `${s.floor}`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
     document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;

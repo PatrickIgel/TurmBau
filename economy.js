@@ -190,7 +190,7 @@ Game.Economy = {
     const bDef = this.getBlockDef(blockType);
     s.tower.grid[idx] = bDef.id;
     s.placedInFloor++;
-    const earned = Math.max(1, Math.round(bDef.val * (1 + s.upgrades.crane.lvl * 0.25)));
+    const earned = Math.max(1, Math.round(bDef.val));
 
     if (s.placedInFloor >= Game.Config.BLOCKS_PER_FLOOR) {
       s.floor++;
@@ -201,6 +201,9 @@ Game.Economy = {
     }
 
     s.money += earned;
+    if (Game.HUD && typeof Game.HUD.recordIncome === 'function') {
+      Game.HUD.recordIncome(earned);
+    }
     Game.Entities.spawnDust(wx, wy, 20, bDef.top);
     s.popups.push({ wx, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
     Game.Audio.beep(520, 0.06);

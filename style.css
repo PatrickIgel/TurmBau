@@ -124,6 +124,16 @@ canvas {
   font-size: 14px;
 }
 
+.stat-row.income-row span {
+  font-size: 11px;
+  color: #b0bec5;
+}
+
+.stat-row.income-row strong {
+  color: #81c784;
+  font-size: 12px;
+}
+
 .stat-divider {
   height: 2px;
   background: #1c2529;

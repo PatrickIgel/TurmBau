@@ -120,8 +120,7 @@ Game.State = {
       upgrades: {
         speed:  { name: 'IGEL-TEMPO', lvl: 1, cost: 6,  mult: 1.5 },
         carry:  { name: 'STACHELN',   lvl: 1, cost: 10, mult: 1.8 },
-        mining: { name: 'WERKZEUG',   lvl: 1, cost: 8,  mult: 1.5 },
-        crane:  { name: 'KRAN-BONUS', lvl: 0, cost: 60, mult: 2.1 }
+        mining: { name: 'WERKZEUG',   lvl: 1, cost: 8,  mult: 1.5 }
       }
     };
   },

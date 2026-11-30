@@ -204,6 +204,9 @@ Game.Storage = {
       localStorage.removeItem(Game.Config.SAVE_KEY);
     } catch (err) {}
     Game.State.reset();
+    if (Game.HUD && typeof Game.HUD.resetIncomeTracker === 'function') {
+      Game.HUD.resetIncomeTracker();
+    }
     Game.HUD.renderUpgrades();
     Game.HUD.renderHotbar();
     Game.HUD.syncButtons();
