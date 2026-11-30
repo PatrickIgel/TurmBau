@@ -315,6 +315,238 @@ Game.WorldRenderer = {
     ctx.restore();
   },
 
+  drawConveyors(ctx, s, WR) {
+    const { OX, OY, YSCALE, TILE, GX, GY } = Game.Config;
+    const { drawBox, toScreen } = Game.Projection;
+    const dirDeltas = { RIGHT: [1, 0], DOWN: [0, 1], LEFT: [-1, 0], UP: [0, -1] };
+    const oppositeDir = { RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'DOWN', DOWN: 'UP' };
+    const matColorMap = {};
+    for (const m of (Game.Config.SORTER_MATERIALS || [])) matColorMap[m.key] = m.color;
+
+    const speedTierStyles = [
+      { railFront: '#5d4037', railTop: '#8d6e63', trim: '#90a4ae', arrow: '#00e5ff' },
+      { railFront: '#4e342e', railTop: '#a1887f', trim: '#76ff03', arrow: '#76ff03' },
+      { railFront: '#3e2723', railTop: '#ffb300', trim: '#ffd54f', arrow: '#ffd54f' },
+      { railFront: '#311b92', railTop: '#ce93d8', trim: '#ea80fc', arrow: '#ea80fc' }
+    ];
+
+    for (const cv of s.conveyors) {
+      const wx = GX + cv.c * TILE;
+      const wy = GY + cv.r * TILE;
+      const isSorter = cv.kind === 'CONVEYOR_SORTER';
+      const isCross = cv.kind === 'CONVEYOR_CROSS' || isSorter;
+
+      // Subtiler 2.5D-Bodenschatten passend zum Minen- & Steinbruch-Stil
+      ctx.fillStyle = 'rgba(13, 15, 18, 0.20)';
+      ctx.fillRect(OX + wx + 1, OY + (wy + 1) * YSCALE, TILE - 1, (TILE - 1) * YSCALE);
+
+      if (!isCross) {
+        const tier = speedTierStyles[cv.speedLvl || 0] || speedTierStyles[0];
+        const isHorizontal = cv.dir === 'LEFT' || cv.dir === 'RIGHT';
+
+        // 1. Massives Grubenholz- & Schiefer-Fundament (z = 0..2)
+        drawBox(ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 2, '#3e2723', '#5d4037');
+
+        // 2. Vertieftes dunkles Eisen-Laufbett & Transportrollen (z = 2..3.5)
+        drawBox(ctx, wx + 2, wy + 2, 2, TILE - 4, TILE - 4, 1.5, '#1c2529', '#37474f');
+
+        // Sichtbare Foerderrollen / Holzschwellen quer zur Laufrichtung
+        ctx.save();
+        ctx.fillStyle = '#546e7a';
+        if (isHorizontal) {
+          for (const rx of [6, 13, 20]) {
+            const p = toScreen(wx + rx, wy + 5, 3.6);
+            ctx.fillRect(p.x, p.y, 2, (TILE - 10) * YSCALE);
+          }
+        } else {
+          for (const ry of [6, 13, 20]) {
+            const p = toScreen(wx + 5, wy + ry, 3.6);
+            ctx.fillRect(p.x, p.y, TILE - 10, 1.5);
+          }
+        }
+        ctx.restore();
+
+        // 3. Seitliche Grubenholz- & Eisen-Fuehrungswangen (z = 2..5)
+        if (isHorizontal) {
+          drawBox(ctx, wx + 1, wy + 1, 2, TILE - 2, 3.5, 3, tier.railFront, tier.railTop);
+          drawBox(ctx, wx + 1, wy + TILE - 4.5, 2, TILE - 2, 3.5, 3, tier.railFront, tier.railTop);
+          // Kleine Eisenbeschlaege an den Wangen-Enden
+          drawBox(ctx, wx + 2, wy + 1, 5, 3, 3.5, 1, '#263238', tier.trim);
+          drawBox(ctx, wx + TILE - 5, wy + 1, 5, 3, 3.5, 1, '#263238', tier.trim);
+          drawBox(ctx, wx + 2, wy + TILE - 4.5, 5, 3, 3.5, 1, '#263238', tier.trim);
+          drawBox(ctx, wx + TILE - 5, wy + TILE - 4.5, 5, 3, 3.5, 1, '#263238', tier.trim);
+        } else {
+          drawBox(ctx, wx + 1, wy + 1, 2, 3.5, TILE - 2, 3, tier.railFront, tier.railTop);
+          drawBox(ctx, wx + TILE - 4.5, wy + 1, 2, 3.5, TILE - 2, 3, tier.railFront, tier.railTop);
+          // Kleine Eisenbeschlaege an den Wangen-Enden
+          drawBox(ctx, wx + 1, wy + 2, 5, 3.5, 3, 1, '#263238', tier.trim);
+          drawBox(ctx, wx + 1, wy + TILE - 5, 5, 3.5, 3, 1, '#263238', tier.trim);
+          drawBox(ctx, wx + TILE - 4.5, wy + 2, 5, 3.5, 3, 1, '#263238', tier.trim);
+          drawBox(ctx, wx + TILE - 4.5, wy + TILE - 5, 5, 3.5, 3, 1, '#263238', tier.trim);
+        }
+
+        // 4. Richtungspfeil auf dem Laufbett
+        const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
+        WR.drawDirectionArrow(ctx, center.x, center.y, cv.dir, tier.arrow);
+
+        // 5. Transportiertes Item (z = 4, exakte Position beibehalten)
+        if (cv.item) {
+          const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
+          const offset = (cv.progress - 0.5) * (TILE * 0.7);
+          const ix = wx + TILE / 2 + dx * offset - 6;
+          const iy = wy + TILE / 2 + dy * offset - 6;
+          const vis = WR.getItemVisuals(cv.item);
+          drawBox(ctx, ix, iy, 4, 12, 12, 8, vis.front, vis.top, vis.blockType);
+        }
+      } else {
+        // 4-Wege-Kreuzung oder Sortier-Kreuzung im gleichen 2.5D-Grubenholz- & Schiefer-Stil
+        const bodyFront = isSorter ? '#311b92' : '#263238';
+        const bodyTop = isSorter ? '#6a1b9a' : '#455a64';
+        const postFront = isSorter ? '#4a148c' : '#4e342e';
+        const postTop = isSorter ? '#ba68c8' : '#8d6e63';
+
+        // 1. Grubenholz- & Schiefer-Grundsockel (z = 0..2)
+        drawBox(ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 2, '#3e2723', '#5d4037');
+
+        // 2. Zentrale Verteilerplatte (z = 2..4.5)
+        drawBox(ctx, wx + 2, wy + 2, 2, TILE - 4, TILE - 4, 2.5, bodyFront, bodyTop);
+
+        // 3. Vier Eckpfosten / Leitbloecke bilden die 4 Kanaele (UP, DOWN, LEFT, RIGHT)
+        const pSize = 5.5;
+        drawBox(ctx, wx + 1, wy + 1, 2, pSize, pSize, 4, postFront, postTop);
+        drawBox(ctx, wx + TILE - 1 - pSize, wy + 1, 2, pSize, pSize, 4, postFront, postTop);
+        drawBox(ctx, wx + 1, wy + TILE - 1 - pSize, 2, pSize, pSize, 4, postFront, postTop);
+        drawBox(ctx, wx + TILE - 1 - pSize, wy + TILE - 1 - pSize, 2, pSize, pSize, 4, postFront, postTop);
+
+        const center = toScreen(wx + TILE / 2, wy + TILE / 2, 5);
+        const ports = cv.ports || { UP: 'NONE', RIGHT: 'OUT', DOWN: 'NONE', LEFT: 'IN' };
+
+        // Zentraler mechanischer Drehteller / Knotenpunkt mit Messing-Kappe
+        ctx.save();
+        ctx.fillStyle = '#1c2529';
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isSorter ? '#ffd54f' : '#90a4ae';
+        ctx.strokeStyle = '#0d0f12';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        for (const [dKey, [dx, dy]] of Object.entries(dirDeltas)) {
+          const mode = ports[dKey] || 'NONE';
+          const px = center.x + dx * 8.5;
+          const py = center.y + dy * 8.5 * YSCALE;
+          if (mode === 'IN') {
+            WR.drawDirectionArrow(ctx, px, py, oppositeDir[dKey], '#69f0ae');
+          } else if (mode === 'OUT') {
+            WR.drawDirectionArrow(ctx, px, py, dKey, '#ffd54f');
+          } else {
+            // Geschlossener Kanal mit kleinem Sperrriegel
+            ctx.fillStyle = '#0d0f12';
+            ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
+            ctx.fillStyle = '#546e7a';
+            ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+          }
+
+          // Filter-Edelstein / Farbpunkt fuer Sortier-Kreuzung anzeigen
+          if (isSorter && mode !== 'NONE' && cv.filters && cv.filters[dKey] && cv.filters[dKey].items.length > 0) {
+            const firstMat = cv.filters[dKey].items[0];
+            ctx.save();
+            ctx.fillStyle = cv.filters[dKey].mode === 'BLOCK' ? '#ff5252' : (matColorMap[firstMat] || '#fff');
+            ctx.strokeStyle = '#0d0f12';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(center.x + dx * 4.6, center.y + dy * 4.6 * YSCALE, 2.7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // Transportiertes Item (z = 5, exakte Position beibehalten)
+        if (cv.item) {
+          let ix = wx + TILE / 2 - 6;
+          let iy = wy + TILE / 2 - 6;
+          if (cv.progress < 0.5 && cv.fromDir && dirDeltas[cv.fromDir]) {
+            const [fdx, fdy] = dirDeltas[cv.fromDir];
+            const frac = (0.5 - cv.progress) * 2 * (TILE * 0.36);
+            ix += fdx * frac;
+            iy += fdy * frac;
+          } else if (cv.progress >= 0.5 && cv.toDir && dirDeltas[cv.toDir]) {
+            const [tdx, tdy] = dirDeltas[cv.toDir];
+            const frac = (cv.progress - 0.5) * 2 * (TILE * 0.36);
+            ix += tdx * frac;
+            iy += tdy * frac;
+          }
+          const vis = WR.getItemVisuals(cv.item);
+          drawBox(ctx, ix, iy, 5, 12, 12, 8, vis.front, vis.top, vis.blockType);
+        }
+      }
+    }
+  },
+
+  drawCrates(ctx, s, WR) {
+    const { OX, OY, YSCALE, TILE, GX, GY } = Game.Config;
+    const { drawBox, toScreen } = Game.Projection;
+
+    for (const cr of s.crates) {
+      const wx = GX + cr.c * TILE;
+      const wy = GY + cr.r * TILE;
+      const isUpgraded = (cr.cap || 4) > 4 || (cr.lvl || 0) > 0;
+      const metalFront = isUpgraded ? '#37474f' : '#263238';
+      const metalTop = isUpgraded ? '#ffd54f' : '#78909c';
+
+      // 1. Subtiler 2.5D-Bodenschatten unter der Kiste
+      ctx.fillStyle = 'rgba(13, 15, 18, 0.22)';
+      ctx.fillRect(OX + wx, OY + (wy + 1) * YSCALE, TILE + 1, TILE * YSCALE);
+
+      // 2. Stabiler Holz-Sockel & vertiefter dunkler Kistenboden (z = 0..6.5)
+      drawBox(ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 3, '#3e2723', '#5d4037');
+      drawBox(ctx, wx + 3, wy + 3, 3, TILE - 6, TILE - 6, 3.5, '#1c2529', '#263238');
+
+      // 3. Vier umlaufende Grubenholz-Seitenwaende (z = 3..9) bilden einen echten offenen Kistenrand
+      const wallT = 3;
+      // Hintere & vordere Plankenwand
+      drawBox(ctx, wx + 1, wy + 1, 3, TILE - 2, wallT, 6, '#5d4037', '#8d6e63');
+      drawBox(ctx, wx + 1, wy + TILE - 1 - wallT, 3, TILE - 2, wallT, 6, '#6d4c41', '#a1887f');
+      // Linke & rechte Plankenwand
+      drawBox(ctx, wx + 1, wy + 1 + wallT, 3, wallT, TILE - 2 - wallT * 2, 6, '#5d4037', '#8d6e63');
+      drawBox(ctx, wx + TILE - 1 - wallT, wy + 1 + wallT, 3, wallT, TILE - 2 - wallT * 2, 6, '#5d4037', '#8d6e63');
+
+      // 4. Vier verstaerkte Eckpfosten mit Eisen-/Messing-Beschlaegen (z = 0..10)
+      const postW = 4.5;
+      drawBox(ctx, wx + 1, wy + 1, 0, postW, postW, 10, metalFront, metalTop);
+      drawBox(ctx, wx + TILE - 1 - postW, wy + 1, 0, postW, postW, 10, metalFront, metalTop);
+      drawBox(ctx, wx + 1, wy + TILE - 1 - postW, 0, postW, postW, 10, metalFront, metalTop);
+      drawBox(ctx, wx + TILE - 1 - postW, wy + TILE - 1 - postW, 0, postW, postW, 10, metalFront, metalTop);
+
+      // 5. Horizontale Holzplanken-Fuge & Eisenband an der Vorderseite der Kiste
+      const frontMid = toScreen(wx + 1 + postW, wy + TILE - 1, 5.5);
+      const frontBand = toScreen(wx + 1 + postW, wy + TILE - 1, 2.5);
+      const innerSpan = TILE - 2 - postW * 2;
+      ctx.save();
+      ctx.fillStyle = '#263238';
+      ctx.fillRect(frontBand.x, frontBand.y, innerSpan, 2);
+      ctx.fillStyle = 'rgba(13, 15, 18, 0.55)';
+      ctx.fillRect(frontMid.x, frontMid.y, innerSpan, 1.2);
+      ctx.restore();
+
+      // 6. Gelagerte Items in der Kiste (exakte Positionen z = 9 + lvl * 5 beibehalten)
+      for (let i = 0; i < cr.items.length; i++) {
+        const item = cr.items[i];
+        const vis = WR.getItemVisuals(item);
+        const ic = i % 2;
+        const ir = Math.floor((i % 4) / 2);
+        const lvl = Math.floor(i / 4);
+        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9 + lvl * 5, 8, 8, 5, vis.front, vis.top, vis.blockType);
+      }
+    }
+  },
+
   draw(ctx) {
     const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES, BLOCK_TYPES, MINES, TOWER } = Game.Config;
     const { drawBox, toScreen } = Game.Projection;
@@ -351,113 +583,11 @@ Game.WorldRenderer = {
       }
     }
 
-    // 3. 1x1 Foerderbaender, Kreuzungen & Sortier-Kreuzungen zeichnen
-    const dirDeltas = { RIGHT: [1, 0], DOWN: [0, 1], LEFT: [-1, 0], UP: [0, -1] };
-    const oppositeDir = { RIGHT: 'LEFT', LEFT: 'RIGHT', UP: 'DOWN', DOWN: 'UP' };
-    const matColorMap = {};
-    for (const m of (Game.Config.SORTER_MATERIALS || [])) matColorMap[m.key] = m.color;
+    // 3. 1x1 Foerderbaender, Kreuzungen & Sortier-Kreuzungen im 2.5D-Grubenholz- & Eisen-Stil
+    WR.drawConveyors(ctx, s, WR);
 
-    for (const cv of s.conveyors) {
-      const wx = GX + cv.c * TILE;
-      const wy = GY + cv.r * TILE;
-      const isSorter = cv.kind === 'CONVEYOR_SORTER';
-      const isCross = cv.kind === 'CONVEYOR_CROSS' || isSorter;
-
-      if (!isCross) {
-        drawBox(ctx, wx + 2, wy + 2, 0, TILE - 4, TILE - 4, 4, '#263238', '#455a64');
-        const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
-        const arrowColors = ['#00e5ff', '#76ff03', '#ffd54f', '#ea80fc'];
-        WR.drawDirectionArrow(ctx, center.x, center.y, cv.dir, arrowColors[cv.speedLvl || 0] || '#00e5ff');
-
-        if (cv.item) {
-          const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
-          const offset = (cv.progress - 0.5) * (TILE * 0.7);
-          const ix = wx + TILE / 2 + dx * offset - 6;
-          const iy = wy + TILE / 2 + dy * offset - 6;
-          const vis = WR.getItemVisuals(cv.item);
-          drawBox(ctx, ix, iy, 4, 12, 12, 8, vis.front, vis.top, vis.blockType);
-        }
-      } else {
-        // 4-Wege-Kreuzung oder Sortier-Kreuzung
-        drawBox(
-          ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 5,
-          isSorter ? '#4a148c' : '#1c313a',
-          isSorter ? '#8e24aa' : '#546e7a'
-        );
-        const center = toScreen(wx + TILE / 2, wy + TILE / 2, 5);
-        const ports = cv.ports || { UP: 'NONE', RIGHT: 'OUT', DOWN: 'NONE', LEFT: 'IN' };
-
-        // Zentraler Knotenpunkt
-        ctx.save();
-        ctx.fillStyle = isSorter ? '#ffd54f' : '#263238';
-        ctx.beginPath();
-        ctx.arc(center.x, center.y, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-
-        for (const [dKey, [dx, dy]] of Object.entries(dirDeltas)) {
-          const mode = ports[dKey] || 'NONE';
-          const px = center.x + dx * 8.5;
-          const py = center.y + dy * 8.5 * YSCALE;
-          if (mode === 'IN') {
-            WR.drawDirectionArrow(ctx, px, py, oppositeDir[dKey], '#69f0ae');
-          } else if (mode === 'OUT') {
-            WR.drawDirectionArrow(ctx, px, py, dKey, '#ffd54f');
-          } else {
-            ctx.fillStyle = '#111';
-            ctx.fillRect(px - 2, py - 2, 4, 4);
-          }
-
-          // Filter-Farbpunkt fuer Sortier-Kreuzung anzeigen
-          if (isSorter && mode !== 'NONE' && cv.filters && cv.filters[dKey] && cv.filters[dKey].items.length > 0) {
-            const firstMat = cv.filters[dKey].items[0];
-            ctx.save();
-            ctx.fillStyle = cv.filters[dKey].mode === 'BLOCK' ? '#ff5252' : (matColorMap[firstMat] || '#fff');
-            ctx.strokeStyle = '#111';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.arc(center.x + dx * 4.5, center.y + dy * 4.5 * YSCALE, 2.5, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
-
-        if (cv.item) {
-          let ix = wx + TILE / 2 - 6;
-          let iy = wy + TILE / 2 - 6;
-          if (cv.progress < 0.5 && cv.fromDir && dirDeltas[cv.fromDir]) {
-            const [fdx, fdy] = dirDeltas[cv.fromDir];
-            const frac = (0.5 - cv.progress) * 2 * (TILE * 0.36);
-            ix += fdx * frac;
-            iy += fdy * frac;
-          } else if (cv.progress >= 0.5 && cv.toDir && dirDeltas[cv.toDir]) {
-            const [tdx, tdy] = dirDeltas[cv.toDir];
-            const frac = (cv.progress - 0.5) * 2 * (TILE * 0.36);
-            ix += tdx * frac;
-            iy += tdy * frac;
-          }
-          const vis = WR.getItemVisuals(cv.item);
-          drawBox(ctx, ix, iy, 5, 12, 12, 8, vis.front, vis.top, vis.blockType);
-        }
-      }
-    }
-
-    // 4. 1x1 Lagerkisten zeichnen (4..10 Plaetze je nach Upgrade-Stufe)
-    for (const cr of s.crates) {
-      const wx = GX + cr.c * TILE;
-      const wy = GY + cr.r * TILE;
-      drawBox(ctx, wx + 1, wy + 1, 0, TILE - 2, TILE - 2, 9, '#6d4c41', '#a1887f');
-
-      for (let i = 0; i < cr.items.length; i++) {
-        const item = cr.items[i];
-        const vis = WR.getItemVisuals(item);
-        const ic = i % 2;
-        const ir = Math.floor((i % 4) / 2);
-        const lvl = Math.floor(i / 4);
-        drawBox(ctx, wx + 4 + ic * 9, wy + 4 + ir * 9, 9 + lvl * 5, 8, 8, 5, vis.front, vis.top, vis.blockType);
-      }
-    }
+    // 4. 1x1 Lagerkisten im 2.5D-Grubenholz- & Eisen-Stil (4..10 Plaetze je nach Upgrade-Stufe)
+    WR.drawCrates(ctx, s, WR);
 
     // 5. 5 aufgewertete 2.5D-Rohstoff-Minen am oberen Spielfeldrand (Kalk, Bronze, Silber, Gold, Diamant)
     WR.drawMines(ctx, s, MINES);
