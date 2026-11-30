@@ -47,6 +47,10 @@ Game.HUD = {
       target.chain = Game.World.getConnectedConveyorChain(target.ref);
       target.label = `Förderband-Kette (${target.chain.length} Bänder)`;
     }
+    if (target.kind === 'HOIST') {
+      const stDef = Game.Economy.getHoistStageDef(s.tower.hoistStage || 0);
+      target.label = `Hebewerk: ${stDef.name}`;
+    }
 
     const def = Game.Config.BUILDING_UPGRADES[target.kind];
     if (!def) return;
@@ -59,6 +63,44 @@ Game.HUD = {
       note.className = 'upgrade-chain-note';
       note.innerHTML = `Alle <strong>${target.chain.length} zusammenhängenden Förderbänder</strong> dieser Kette werden gemeinsam verbessert. Wenn du ein Band aus der Kette entfernst, verliert es seine Upgrades und nimmt an einer anderen Stelle das dortige Ketten-Level an.`;
       body.appendChild(note);
+    }
+
+    if (target.kind === 'HOIST') {
+      const curStage = (s.tower && s.tower.hoistStage) || 0;
+      const curDef = Game.Economy.getHoistStageDef(curStage);
+      const stoneTime = Game.Economy.getVerticalPlacementDuration('STONE', 1).toFixed(2);
+      const goldTime = Game.Economy.getVerticalPlacementDuration('GOLD', 1).toFixed(2);
+
+      const infoNote = document.createElement('div');
+      infoNote.className = 'upgrade-chain-note';
+      infoNote.innerHTML = `Aktuelle Technik: <strong>Stufe ${curStage} – ${curDef.name}</strong> (${curDef.desc})<br>Aktuelle Hubzeit auf Etage ${s.floor}: Stein <strong>${stoneTime}s</strong> | Gold <strong>${goldTime}s</strong> | Batch: <strong>${curDef.batchCapacity} Block/Fahrt</strong>.`;
+      body.appendChild(infoNote);
+
+      const stageKeys = [null, 'PULLEY', 'JIB_CRANE', 'FREIGHT_LIFT'];
+      if (curStage < 3) {
+        const nextStage = curStage + 1;
+        const nextDef = Game.Economy.getHoistStageDef(nextStage);
+        const itemKey = stageKeys[nextStage];
+        const itemCfg = Game.Config.BUILD_ITEMS[itemKey];
+        const stageCost = s.buildShopCosts[itemKey] || itemCfg.baseCost;
+
+        const evoCard = document.createElement('div');
+        evoCard.className = 'building-upg-card';
+        evoCard.innerHTML = `
+          <div class="building-upg-info">
+            <div class="building-upg-title">Technik-Evolution → Stufe ${nextStage}: ${nextDef.name}</div>
+            <div class="building-upg-desc">${nextDef.desc}</div>
+          </div>
+        `;
+        const evoBtn = document.createElement('button');
+        evoBtn.className = 'shop-buy-btn';
+        evoBtn.dataset.bldgUpgCost = stageCost;
+        evoBtn.disabled = s.money < stageCost;
+        evoBtn.textContent = `AUSBAUEN (${stageCost} EUR)`;
+        evoBtn.onclick = () => Game.Economy.upgradeHoistStage();
+        evoCard.appendChild(evoBtn);
+        body.appendChild(evoCard);
+      }
     }
 
     const list = document.createElement('div');
@@ -299,12 +341,16 @@ Game.HUD = {
 
       const owned = s.inventory[key] || 0;
       const cost = s.buildShopCosts[key] !== undefined ? s.buildShopCosts[key] : item.baseCost;
+      const curHoistStage = (s.tower && s.tower.hoistStage) || 0;
+      const isHoistItem = typeof item.hoistStage === 'number';
+      const hoistInstalled = isHoistItem && curHoistStage >= item.hoistStage;
+      const hoistLocked = isHoistItem && curHoistStage < item.hoistStage - 1;
 
       card.innerHTML = `
         <div>
           <div class="shop-item-head">
             <span class="shop-item-title">${item.name}</span>
-            ${!item.comingSoon ? `<span class="shop-item-owned">Inventar: ${owned}</span>` : ''}
+            ${!item.comingSoon ? `<span class="shop-item-owned ${hoistInstalled ? 'done' : ''}">${hoistInstalled ? 'INSTALLIERT' : `Inventar: ${owned}`}</span>` : ''}
           </div>
           <div class="shop-item-desc">${item.desc}</div>
         </div>
@@ -319,6 +365,15 @@ Game.HUD = {
       if (item.comingSoon) {
         btn.disabled = true;
         btn.textContent = 'DEMNÄCHST VERFÜGBAR';
+      } else if (hoistInstalled) {
+        btn.disabled = true;
+        btn.textContent = 'BEREITS INSTALLIERT';
+      } else if (hoistLocked) {
+        btn.disabled = true;
+        btn.textContent = `BENÖTIGT STUFE ${item.hoistStage - 1}`;
+      } else if (isHoistItem && owned > 0) {
+        btn.disabled = true;
+        btn.textContent = 'IM INVENTAR (PLATZIEREN)';
       } else if (slotsFull) {
         btn.disabled = true;
         btn.textContent = 'INVENTAR VOLL (3/3)';
@@ -505,6 +560,13 @@ Game.HUD = {
       scaffoldEl.style.color = curScaffold < reqScaffold ? '#ff8a65' : '#a5d6a7';
     }
 
+    const hoistEl = document.getElementById('hoistTxt');
+    if (hoistEl) {
+      const hStage = (s.tower && s.tower.hoistStage) || 0;
+      const hDef = Game.Economy.getHoistStageDef(hStage);
+      hoistEl.textContent = `St.${hStage} ${hDef.shortName}`;
+    }
+
     document.getElementById('moneyTxt').textContent = s.money.toLocaleString('de-DE') + ' EUR';
     document.getElementById('floorTxt').textContent = `${s.floor}`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
@@ -535,7 +597,8 @@ Game.HUD = {
           CRUSHER: 'ZERK',
           REFINER: 'VERED',
           CRATE: 'KISTE',
-          CONVEYOR: `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`
+          CONVEYOR: `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`,
+          HOIST: 'HEBEWERK'
         };
         upgradeBtn.innerHTML = `UPGRADEN<br><small>${shortLabels[upgTarget.kind] || 'OBJEKT'}</small>`;
       } else {
@@ -583,10 +646,14 @@ Game.HUD = {
       buildModal.querySelectorAll('.shop-buy-btn[data-build-item-cost]').forEach(btn => {
         const cost = Number(btn.dataset.buildItemCost) || 0;
         const key = btn.dataset.buildItemKey;
+        const item = Game.Config.BUILD_ITEMS[key];
+        const curHoistStage = (s.tower && s.tower.hoistStage) || 0;
+        const isHoistItem = item && typeof item.hoistStage === 'number';
+        const lockedOrOwned = isHoistItem && (curHoistStage !== item.hoistStage - 1 || (s.inventory[key] || 0) > 0);
         const slotsFull = Array.isArray(s.hotbarSlots)
           && !s.hotbarSlots.includes(key)
           && s.hotbarSlots.every(k => k && (s.inventory[k] || 0) > 0);
-        btn.disabled = slotsFull || s.money < cost;
+        btn.disabled = lockedOrOwned || slotsFull || s.money < cost;
       });
     }
 

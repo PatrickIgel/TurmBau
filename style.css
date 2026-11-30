@@ -749,6 +749,18 @@ canvas {
   background: linear-gradient(180deg, #ffe082 0 4px, #8d6e63 4px 100%);
 }
 
+.hotbar-icon.pulley {
+  background: linear-gradient(90deg, #795548 0 6px, #ffd54f 6px 10px, #37474f 10px 100%);
+}
+
+.hotbar-icon.jib_crane {
+  background: linear-gradient(180deg, #ffca28 0 6px, #f57f17 6px 100%);
+}
+
+.hotbar-icon.freight_lift {
+  background: linear-gradient(180deg, #4fc3f7 0 6px, #0277bd 6px 100%);
+}
+
 .hotbar-label {
   font-size: 9px;
   font-weight: 800;

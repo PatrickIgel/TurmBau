@@ -121,20 +121,30 @@ Game.Entities = {
       }
     }
 
-    // 2. Mit der Hand (Platz 1): Getragene Bausteine auf der Baugruppe platzieren
+    // 2. Mit der Hand (Platz 1): Getragene Bausteine ueber das aktuelle Hebewerk hochheben & platzieren
     if (s.selectedHotbarSlot === 0) {
       const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
       if (blockItemIdx !== -1) {
         const slot = Game.World.getTargetTowerSlot(p.wx, p.wy);
         if (slot) {
-          const { TX, TY, BS } = Game.Config.TOWER;
-          const wx = TX + slot.gx * BS + BS / 2;
-          const wy = TY + slot.gz * BS + BS / 2;
           const item = p.carryItems[blockItemIdx];
-          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
-            p.carryItems.splice(blockItemIdx, 1);
-            return true;
+          const duration = Game.Economy.getVerticalPlacementDuration(item.blockType || 'STONE', 1 + s.upgrades.mining.lvl * 0.08);
+          p.placeTargetIdx = slot.idx;
+          p.placeProgress = (p.placeProgress || 0) + Math.max(0.28, 0.42 / duration);
+          s.tower.hoistAnim = ((s.tower.hoistAnim || 0) + 0.25) % 1;
+          if (p.placeProgress >= 1) {
+            p.placeProgress = 0;
+            p.placeTargetIdx = -1;
+            const { TX, TY, BS } = Game.Config.TOWER;
+            const wx = TX + slot.gx * BS + BS / 2;
+            const wy = TY + slot.gz * BS + BS / 2;
+            if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
+              p.carryItems.splice(blockItemIdx, 1);
+            }
+          } else {
+            Game.Audio.beep(290, 0.03, 'triangle');
           }
+          return true;
         }
       }
     }
@@ -526,6 +536,38 @@ Game.Entities = {
         p.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType });
       }
     }
+
+    // 8. Automatisches Hochheben & Verbauen am Turm, wenn der Igel mit einem Baustein am Ziel-Slot steht
+    if (isHandActive) {
+      const blockItemIdx = p.carryItems.findIndex(it => it.kind === 'PLACEABLE_BLOCK');
+      const slot = blockItemIdx !== -1 ? Game.World.getTargetTowerSlot(p.wx, p.wy) : null;
+      if (slot && blockItemIdx !== -1) {
+        const item = p.carryItems[blockItemIdx];
+        if (p.placeTargetIdx !== slot.idx) {
+          p.placeTargetIdx = slot.idx;
+          p.placeProgress = 0;
+        }
+        const duration = Game.Economy.getVerticalPlacementDuration(item.blockType || 'STONE', 1 + s.upgrades.mining.lvl * 0.08);
+        p.placeProgress = (p.placeProgress || 0) + dt / duration;
+        t.hoistAnim = ((t.hoistAnim || 0) + dt * 1.4) % 1;
+        if (p.placeProgress >= 1) {
+          p.placeProgress = 0;
+          p.placeTargetIdx = -1;
+          const { TX, TY, BS } = Game.Config.TOWER;
+          const wx = TX + slot.gx * BS + BS / 2;
+          const wy = TY + slot.gz * BS + BS / 2;
+          if (Game.Economy.placeBlockAt(slot.idx, wx, wy, item.blockType || 'STONE')) {
+            p.carryItems.splice(blockItemIdx, 1);
+          }
+        }
+      } else {
+        p.placeProgress = 0;
+        p.placeTargetIdx = -1;
+      }
+    } else {
+      p.placeProgress = 0;
+      p.placeTargetIdx = -1;
+    }
   },
 
   updateWorkers(dt) {
@@ -689,7 +731,10 @@ Game.Entities = {
           if (d < 8) {
             const missingCount = t.grid.filter(v => !v).length;
             if (t.staged.length > 0 && missingCount > 0) {
-              const take = Math.min(wCarryCap, t.staged.length, missingCount);
+              const stageDef = Game.Economy.getHoistStageDef(t.hoistStage || 0);
+              // Hebewerk-Batch-Kapazitaet (St. 0-1: 1 Block, St. 2 Schwenkkran: bis 3, St. 3 Lastenaufzug: bis 4)
+              const effectiveBatchCap = Math.max(wCarryCap, stageDef.batchCapacity || 1);
+              const take = Math.min(effectiveBatchCap, t.staged.length, missingCount);
               for (let k = 0; k < take; k++) {
                 w.carryItems.push({ kind: 'PLACEABLE_BLOCK', blockType: t.staged.shift() });
               }
@@ -726,17 +771,35 @@ Game.Entities = {
           w.dir = vx >= 0 ? 1 : -1;
 
           if (d < 6) {
-            w.prog += dt * (0.95 + wBuildLvl * 0.35);
+            const nextBlock = w.carryItems[0];
+            const stageDef = Game.Economy.getHoistStageDef(t.hoistStage || 0);
+            const buildBonus = 1 + (wBuildLvl - 1) * 0.22;
+            const duration = Game.Economy.getVerticalPlacementDuration(nextBlock.blockType || 'STONE', buildBonus);
+            w.prog += dt / duration;
+            t.hoistAnim = ((t.hoistAnim || 0) + dt * 1.3) % 1;
+
             if (w.prog >= 1) {
               w.prog = 0;
-              const nextBlock = w.carryItems[0];
-              if (Game.Economy.placeBlockAt(w.targetIdx, slotWx, slotWy, nextBlock.blockType || 'STONE')) {
-                w.carryItems.shift();
-                if (w.carryItems.length === 0) {
-                  w.task = 'TO_STAGED';
+              // Bei Batch-Technik (Schwenkkran / Lastenaufzug) werden mehrere getragene Bloecke in einem Hub verbaut
+              const batchToPlace = Math.min(w.carryItems.length, stageDef.batchCapacity || 1);
+              for (let b = 0; b < batchToPlace; b++) {
+                const slotToFill = b === 0 ? w.targetIdx : t.grid.findIndex(v => !v);
+                if (slotToFill === -1) break;
+                const sgx = slotToFill % 8;
+                const sgz = Math.floor(slotToFill / 8);
+                const swx = TX + sgx * BS + BS / 2;
+                const swy = TY + sgz * BS + BS / 2;
+                const blk = w.carryItems[0];
+                if (Game.Economy.placeBlockAt(slotToFill, swx, swy, blk.blockType || 'STONE')) {
+                  w.carryItems.shift();
                 } else {
-                  w.targetIdx = t.grid.findIndex(v => !v);
+                  break;
                 }
+              }
+              if (w.carryItems.length === 0) {
+                w.task = 'TO_STAGED';
+              } else {
+                w.targetIdx = t.grid.findIndex(v => !v);
               }
             }
           } else {

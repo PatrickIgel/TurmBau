@@ -50,7 +50,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || ![8, 9, 10, 11, 12].includes(saved.version)) return false;
+      if (!saved || ![8, 9, 10, 11, 12, 13].includes(saved.version)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -132,6 +132,9 @@ Game.Storage = {
         s.tower.scaffoldLevel = Math.max(0, Number(saved.tower.scaffoldLevel) || 0);
         s.tower.scaffoldC = typeof saved.tower.scaffoldC === 'number' ? saved.tower.scaffoldC : null;
         s.tower.scaffoldR = typeof saved.tower.scaffoldR === 'number' ? saved.tower.scaffoldR : null;
+        s.tower.hoistStage = Math.max(0, Math.min(3, Number(saved.tower.hoistStage) || 0));
+        s.tower.hoistSpeedLvl = Math.max(0, Math.min(3, Number(saved.tower.hoistSpeedLvl) || 0));
+        s.tower.hoistAnim = 0;
       }
       if (Array.isArray(saved.grid) && saved.grid.length === Game.Config.ROWS && saved.grid[0].length === Game.Config.COLS) {
         s.grid = saved.grid;
@@ -141,6 +144,8 @@ Game.Storage = {
         if (typeof saved.player.wy === 'number') s.player.wy = saved.player.wy;
         if (typeof saved.player.dir === 'number') s.player.dir = saved.player.dir;
         s.player.carryItems = Array.isArray(saved.player.carryItems) ? saved.player.carryItems : [];
+        s.player.placeProgress = 0;
+        s.player.placeTargetIdx = -1;
       }
       if (Array.isArray(saved.workers)) {
         const validRoles = Object.keys(Game.Config.HELPER_ROLES);

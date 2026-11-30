@@ -12,7 +12,7 @@ Game.Config = {
   COLS: 22,
   ROWS: 22,
   BLOCKS_PER_FLOOR: 64,
-  SAVE_KEY: 'hedgehog_tower_builder_save_v12',
+  SAVE_KEY: 'hedgehog_tower_builder_save_v13',
   AUTO_SAVE_INTERVAL: 10,
   HELPER_HIRE_BASE_COST: 15,
   HELPER_HIRE_MULT: 1.7,
@@ -76,15 +76,65 @@ Game.Config = {
       stats: {
         speed:  { label: 'Band-Geschwindigkeit',  costs: [18, 40, 85],   desc: 'Verbessert alle zusammenhängenden Förderbänder gemeinsam (St. 1–3).' }
       }
+    },
+    HOIST: {
+      title: 'Vertikal-Logistik (Hebewerk)',
+      stats: {
+        speed:  { label: 'Seil-/Motorgeschwindigkeit', costs: [35, 85, 195], desc: 'Beschleunigt die aktuelle Hebetechnik (St. 1–3, min. 45% Dauer — keine Null-Zeiten).' }
+      }
     }
   },
+  HOIST_BASE_TIME: 0.75,
+  HOIST_FLOOR_STEP_TIME: 0.25,
+  HOIST_STAGES: [
+    {
+      stage: 0,
+      key: 'SCAFFOLD_HOIST',
+      name: 'Einfaches Holzgerüst (Start)',
+      shortName: 'HOLZGERÜST',
+      heightReduction: 0.0,
+      weightPenaltyMult: 1.0,
+      batchCapacity: 1,
+      desc: 'Klettern Leiter für Leiter: 1 Block gleichzeitig, voller Höhen- und Gewichtsmalus.'
+    },
+    {
+      stage: 1,
+      key: 'PULLEY',
+      name: 'Flaschenzug (Seilwinde)',
+      shortName: 'FLASCHENZUG',
+      heightReduction: 0.50,
+      weightPenaltyMult: 0.50,
+      batchCapacity: 1,
+      desc: 'Seilzug an der Turmkante: -50% Höhenzeitaufschlag & halber Gewichtsmalus.'
+    },
+    {
+      stage: 2,
+      key: 'JIB_CRANE',
+      name: 'Schwenkkran',
+      shortName: 'SCHWENKKRAN',
+      heightReduction: 0.75,
+      weightPenaltyMult: 0.35,
+      batchCapacity: 3,
+      desc: 'Drehbarer Auslegerkran: Hebt bis zu 3 Blöcke gleichzeitig & -75% Höhenzeit.'
+    },
+    {
+      stage: 3,
+      key: 'FREIGHT_LIFT',
+      name: 'Mechanischer Lastenaufzug',
+      shortName: 'LASTENAUFZUG',
+      heightReduction: 0.90,
+      weightPenaltyMult: 0.15,
+      batchCapacity: 4,
+      desc: 'Feste Förderplattform an Schienen: -90% Höhenzeit & 4 Blöcke pro Fahrt.'
+    }
+  ],
   BLOCK_TYPES: {
-    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1 },
-    LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4 },
-    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#b87333', top: '#e0a96d', val: 15 },
-    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#90a4ae', top: '#e1f5fe', val: 45 },
-    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120 },
-    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450 }
+    STONE:   { id: 'STONE',   name: 'Polierter Stein', front: '#d9a05b', top: '#f5d293', val: 1,   weight: 1.0 },
+    LIME:    { id: 'LIME',    name: 'Kalk-Block',      front: '#cfd8dc', top: '#eceff1', val: 4,   weight: 1.3 },
+    BRONZE:  { id: 'BRONZE',  name: 'Bronze-Block',    front: '#b87333', top: '#e0a96d', val: 15,  weight: 1.7 },
+    SILVER:  { id: 'SILVER',  name: 'Silber-Block',    front: '#90a4ae', top: '#e1f5fe', val: 45,  weight: 2.2 },
+    GOLD:    { id: 'GOLD',    name: 'Gold-Block',      front: '#ffb300', top: '#ffe082', val: 120, weight: 3.0 },
+    DIAMOND: { id: 'DIAMOND', name: 'Diamant-Block',   front: '#00acc1', top: '#84ffff', val: 450, weight: 4.0 }
   },
   MINES: {
     LIME: {
@@ -183,6 +233,36 @@ Game.Config = {
       desc: '2×1 Gerüst-Stufe neben dem Turm. Muss Ebene für Ebene aufeinander gestapelt werden, um höher zu gelangen (nicht verbesserbar).',
       baseCost: 15,
       mult: 1.35,
+      comingSoon: false
+    },
+    PULLEY: {
+      id: 'PULLEY',
+      name: 'Hebewerk St. 1: Flaschenzug',
+      shortName: 'SEILZUG',
+      desc: 'Seilwinde an der Turmkante (2×1 an der Ablagezone). -50% Höhenzeitaufschlag & halber Gewichtsmalus.',
+      baseCost: 85,
+      mult: 1.0,
+      hoistStage: 1,
+      comingSoon: false
+    },
+    JIB_CRANE: {
+      id: 'JIB_CRANE',
+      name: 'Hebewerk St. 2: Schwenkkran',
+      shortName: 'SCHWENKKRAN',
+      desc: 'Drehbarer Auslegerkran (2×1 an der Ablagezone). Hebt bis zu 3 Blöcke gleichzeitig & -75% Höhenzeit. Benötigt Stufe 1.',
+      baseCost: 340,
+      mult: 1.0,
+      hoistStage: 2,
+      comingSoon: false
+    },
+    FREIGHT_LIFT: {
+      id: 'FREIGHT_LIFT',
+      name: 'Hebewerk St. 3: Lastenaufzug',
+      shortName: 'AUFZUG',
+      desc: 'Mechanischer Lastenaufzug an Schienen (2×1 an der Ablagezone). -90% Höhenzeit & 4 Blöcke pro Fahrt. Benötigt Stufe 2.',
+      baseCost: 1450,
+      mult: 1.0,
+      hoistStage: 3,
       comingSoon: false
     },
     MASON: {

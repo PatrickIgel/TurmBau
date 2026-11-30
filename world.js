@@ -229,6 +229,16 @@ Game.World = {
       return { key: 'CONVEYOR', c, r, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
     }
 
+    if (key === 'PULLEY' || key === 'JIB_CRANE' || key === 'FREIGHT_LIFT') {
+      // 2x1 Hebewerk direkt an der Ablagezone / Turmkante (Spalten 20-21, Reihen 7-14)
+      const sc = COLS - 2;
+      const sr = Math.max(7, Math.min(14, r));
+      const def = Game.Config.BUILD_ITEMS[key];
+      const curStage = (Game.State.data.tower && Game.State.data.tower.hoistStage) || 0;
+      const valid = Boolean(def && curStage === def.hoistStage - 1);
+      return { key, c: sc, r: sr, w: 2, h: 1, valid };
+    }
+
     if (key === 'SCAFFOLD') {
       const t = Game.State.data.tower;
       const lvl = (t && t.scaffoldLevel) || 0;
@@ -250,6 +260,23 @@ Game.World = {
         const valid = lvl < maxAllowedLevel;
         return { key: 'SCAFFOLD', c: sc, r: sr, w: 2, h: 1, stackLevel: lvl + 1, valid };
       }
+    }
+
+    if (key === 'PULLEY' || key === 'JIB_CRANE' || key === 'FREIGHT_LIFT') {
+      const def = Game.Config.BUILD_ITEMS[key];
+      s.tower.hoistStage = def.hoistStage;
+      s.tower.hoistSpeedLvl = 0;
+      s.inventory[key]--;
+      this.syncHotbarSlots();
+
+      const stageDef = Game.Economy.getHoistStageDef(def.hoistStage);
+      Game.Entities.spawnDust(774, 275, 28, '#ffd54f');
+      s.popups.push({ wx: 774, wy: 275, wz: 42, text: `${stageDef.shortName} MONTIERT!`, life: 1.2 });
+      Game.Audio.beep(660, 0.12, 'sine');
+      Game.HUD.renderHotbar();
+      Game.HUD.renderBuildModal();
+      Game.Storage.save();
+      return true;
     }
 
     if (key === 'MASON' || key === 'CRUSHER' || key === 'REFINER') {
@@ -376,6 +403,23 @@ Game.World = {
       return true;
     }
 
+    if (key === 'PULLEY' || key === 'JIB_CRANE' || key === 'FREIGHT_LIFT') {
+      const def = Game.Config.BUILD_ITEMS[key];
+      s.tower.hoistStage = def.hoistStage;
+      s.tower.hoistSpeedLvl = 0;
+      s.inventory[key]--;
+      this.syncHotbarSlots();
+
+      const stageDef = Game.Economy.getHoistStageDef(def.hoistStage);
+      Game.Entities.spawnDust(774, 275, 28, '#ffd54f');
+      s.popups.push({ wx: 774, wy: 275, wz: 42, text: `${stageDef.shortName} MONTIERT!`, life: 1.2 });
+      Game.Audio.beep(660, 0.12, 'sine');
+      Game.HUD.renderHotbar();
+      Game.HUD.renderBuildModal();
+      Game.Storage.save();
+      return true;
+    }
+
     if (key === 'MASON' || key === 'CRUSHER' || key === 'REFINER') {
       for (let rr = preview.r; rr < preview.r + 3; rr++) {
         for (let cc = preview.c; cc < preview.c + 3; cc++) {
@@ -432,10 +476,21 @@ Game.World = {
     return false;
   },
 
-  // Ermittelt ein upgradebares Gebaeude / Kiste / Foerderband / Mine an einem Weltpunkt (wx, wy)
+  // Ermittelt ein upgradebares Gebaeude / Kiste / Foerderband / Mine / Hebewerk an einem Weltpunkt (wx, wy)
   getUpgradeableAtPoint(wx, wy) {
     const s = Game.State.data;
     const { GX, GY, TILE, COLS, ROWS } = Game.Config;
+
+    // 0. Ablagezone / Baugruppe vor dem Turm -> Vertikal-Logistik (Hebewerk)
+    if (wx >= 742 && wx <= 812 && wy >= 170 && wy <= 385) {
+      const stageDef = Game.Economy.getHoistStageDef(s.tower.hoistStage || 0);
+      return {
+        kind: 'HOIST',
+        ref: s.tower,
+        label: `Hebewerk: ${stageDef.name}`,
+        bounds: { x1: 750, y1: 178, w: 48, h: 198, isWorldRect: true }
+      };
+    }
 
     // 1. Steinbruch links (wx < 155)
     if (wx >= 5 && wx <= 155 && wy >= 35 && wy <= 550) {
@@ -562,6 +617,9 @@ Game.World = {
 
   getUpgradeTargetStatLevel(target, statKey) {
     if (!target || !target.ref) return 0;
+    if (target.kind === 'HOIST') {
+      return Math.max(0, Math.min(Game.Config.UPGRADE_MAX_LVL, Number(target.ref.hoistSpeedLvl) || 0));
+    }
     if (target.kind === 'CONVEYOR') {
       return Math.max(0, Math.min(Game.Config.UPGRADE_MAX_LVL, Number(target.ref.speedLvl) || 0));
     }

@@ -17,6 +17,70 @@ Game.Economy = {
     return 1 / this.getTimeMultiplier(lvl);
   },
 
+  getHoistStageDef(stageIdx) {
+    const stages = Game.Config.HOIST_STAGES || [];
+    const idx = Math.max(0, Math.min(stages.length - 1, Number(stageIdx) || 0));
+    return stages[idx];
+  },
+
+  // Berechnet die reale Platzierungs-/Hubdauer in Sekunden aus:
+  // 1) Hoehen-Wegzeit (+0.25s pro Etage ueber 1, reduziert je nach Hebewerk-Stufe)
+  // 2) Block-Gewicht (1.0x bis 4.0x, Gewichtsmalus reduziert je nach Hebewerk-Stufe)
+  // 3) 3-Stufen-Upgrade fuer Seil-/Motorgeschwindigkeit (min. 45% Dauer, nie Null-Zeit)
+  getVerticalPlacementDuration(blockType = 'STONE', actorSpeedBonus = 1.0) {
+    const s = Game.State.data;
+    const floor = Math.max(1, Number(s.floor) || 1);
+    const t = s.tower || {};
+    const stageDef = this.getHoistStageDef(t.hoistStage || 0);
+    const bDef = this.getBlockDef(blockType);
+
+    const baseTime = Game.Config.HOIST_BASE_TIME || 0.75;
+    const floorStep = Game.Config.HOIST_FLOOR_STEP_TIME || 0.25;
+    // Etage 1 = 0 Zusatzsekunden; jede weitere Etage +0.25s (ab Etage 10 -> +2.25s -> >3.0s gesamt)
+    const rawHeightTime = Math.max(0, floor - 1) * floorStep;
+    const effectiveHeightTime = rawHeightTime * (1 - (stageDef.heightReduction || 0));
+
+    // Gewichtsmalus: z.B. Gold 3.0 -> +2.0 Malus; Flaschenzug halbiert den Malus auf +1.0 -> Faktor 2.0
+    const rawWeight = Math.max(1.0, Number(bDef.weight) || 1.0);
+    const weightPenalty = (rawWeight - 1.0) * (stageDef.weightPenaltyMult !== undefined ? stageDef.weightPenaltyMult : 1.0);
+    const effectiveWeightMult = 1.0 + weightPenalty;
+
+    // 3-Stufen-Motor-/Seil-Upgrade innerhalb der aktuellen Technik-Stufe (1.0 -> 0.80 -> 0.62 -> 0.45)
+    const motorTimeMult = this.getTimeMultiplier(t.hoistSpeedLvl || 0);
+
+    const rawDuration = (baseTime + effectiveHeightTime) * effectiveWeightMult * motorTimeMult;
+    const safeActorBonus = Math.max(0.5, Number(actorSpeedBonus) || 1.0);
+    // Mindestens 0.12s (keine Null-Zeiten)
+    return Math.max(0.12, rawDuration / safeActorBonus);
+  },
+
+  upgradeHoistStage() {
+    const s = Game.State.data;
+    const curStage = (s.tower && s.tower.hoistStage) || 0;
+    const stageKeys = [null, 'PULLEY', 'JIB_CRANE', 'FREIGHT_LIFT'];
+    const nextStage = curStage + 1;
+    const itemKey = stageKeys[nextStage];
+    if (!itemKey) return false;
+
+    const itemDef = Game.Config.BUILD_ITEMS[itemKey];
+    const cost = s.buildShopCosts[itemKey] || itemDef.baseCost;
+    if (s.money < cost) return false;
+
+    s.money -= cost;
+    s.tower.hoistStage = nextStage;
+    // Motor-Upgrade beginnt auf der neuen Technik-Stufe frisch (oder behaelt Basis-Stufe)
+    s.tower.hoistSpeedLvl = 0;
+
+    const stageDef = this.getHoistStageDef(nextStage);
+    Game.Entities.spawnDust(774, 275, 28, '#ffd54f');
+    s.popups.push({ wx: 774, wy: 275, wz: 42, text: `${stageDef.shortName} AKTIV!`, life: 1.2 });
+    Game.Audio.beep(680, 0.14, 'sine');
+    Game.HUD.renderUpgradeModal();
+    Game.HUD.renderBuildModal();
+    Game.Storage.save();
+    return true;
+  },
+
   upgradeBuildingTarget(target, statKey) {
     const s = Game.State.data;
     if (!target) return false;
@@ -34,7 +98,11 @@ Game.Economy = {
     s.money -= cost;
     const nextLvl = currentLvl + 1;
 
-    if (target.kind === 'CONVEYOR') {
+    if (target.kind === 'HOIST') {
+      s.tower.hoistSpeedLvl = nextLvl;
+      Game.Entities.spawnDust(774, 275, 22, '#00e5ff');
+      s.popups.push({ wx: 774, wy: 275, wz: 38, text: `HEBEWERK-MOTOR ST. ${nextLvl}`, life: 1.0 });
+    } else if (target.kind === 'CONVEYOR') {
       // Alle zusammenhaengenden Foerderbaender in dieser Kette gemeinsam verbessern!
       const chain = Game.World.getConnectedConveyorChain(target.ref);
       for (const cv of chain) {
@@ -135,6 +203,15 @@ Game.Economy = {
     const s = Game.State.data;
     const def = Game.Config.BUILD_ITEMS[itemKey];
     if (!def || def.comingSoon) return false;
+
+    // Hebewerk-Stufen (Flaschenzug, Schwenkkran, Lastenaufzug) koennen jeweils einmalig erworben werden
+    if (typeof def.hoistStage === 'number') {
+      const curStage = (s.tower && s.tower.hoistStage) || 0;
+      const ownedInInv = s.inventory[itemKey] || 0;
+      if (curStage >= def.hoistStage || ownedInInv > 0 || curStage !== def.hoistStage - 1) {
+        return false;
+      }
+    }
 
     if (!Array.isArray(s.hotbarSlots)) s.hotbarSlots = [null, null, null];
     let extraSlotIdx = s.hotbarSlots.indexOf(itemKey);

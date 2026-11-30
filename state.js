@@ -33,7 +33,7 @@ Game.State = {
 
   createDefaultState() {
     return {
-      version: 12,
+      version: 13,
       money: 25,
       floor: 1,
       placedInFloor: 0,
@@ -71,6 +71,9 @@ Game.State = {
         CRATE: Game.Config.BUILD_ITEMS.CRATE.baseCost,
         CONVEYOR: Game.Config.BUILD_ITEMS.CONVEYOR.baseCost,
         SCAFFOLD: Game.Config.BUILD_ITEMS.SCAFFOLD.baseCost,
+        PULLEY: Game.Config.BUILD_ITEMS.PULLEY.baseCost,
+        JIB_CRANE: Game.Config.BUILD_ITEMS.JIB_CRANE.baseCost,
+        FREIGHT_LIFT: Game.Config.BUILD_ITEMS.FREIGHT_LIFT.baseCost,
         MASON: Game.Config.BUILD_ITEMS.MASON.baseCost,
         CRUSHER: Game.Config.BUILD_ITEMS.CRUSHER.baseCost,
         REFINER: Game.Config.BUILD_ITEMS.REFINER.baseCost
@@ -80,6 +83,9 @@ Game.State = {
         CRATE: 0,
         CONVEYOR: 0,
         SCAFFOLD: 0,
+        PULLEY: 0,
+        JIB_CRANE: 0,
+        FREIGHT_LIFT: 0,
         MASON: 0,
         CRUSHER: 0,
         REFINER: 0
@@ -89,6 +95,9 @@ Game.State = {
         CRATE: [],
         CONVEYOR: [],
         SCAFFOLD: [],
+        PULLEY: [],
+        JIB_CRANE: [],
+        FREIGHT_LIFT: [],
         MASON: [],
         CRUSHER: [],
         REFINER: []
@@ -101,10 +110,13 @@ Game.State = {
         maxStaged: 25,
         scaffoldLevel: 0,
         scaffoldC: null,
-        scaffoldR: null
+        scaffoldR: null,
+        hoistStage: 0,
+        hoistSpeedLvl: 0,
+        hoistAnim: 0
       },
       grid: this.createInitialGrid(),
-      player: { wx: 165, wy: 285, dir: 1, carryItems: [] },
+      player: { wx: 165, wy: 285, dir: 1, carryItems: [], placeProgress: 0, placeTargetIdx: -1 },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
       nextHelperId: 1,
       workers: [],

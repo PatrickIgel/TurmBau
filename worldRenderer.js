@@ -342,7 +342,7 @@ Game.WorldRenderer = {
       }
     }
 
-    // 9. Ablage-Palette vor der Baugruppe
+    // 9. Ablage-Palette vor der Baugruppe & Vertikal-Logistik (Hebewerk Stufe 0..3)
     drawBox(ctx, 750, 178, 0, 48, 198, 5, '#4e342e', '#795548');
     for (let i = 0; i < s.tower.staged.length; i++) {
       const bType = s.tower.staged[i];
@@ -366,6 +366,81 @@ Game.WorldRenderer = {
     }
 
     const baseZ = 6 + prevFloors * bh;
+    const hoistStage = Math.max(0, Math.min(3, Number(s.tower.hoistStage) || 0));
+    const hoistAnim = Number(s.tower.hoistAnim) || 0;
+    const topZ = baseZ + bh;
+
+    // Sichtbare Evolutionsstufen der Vertikal-Logistik direkt an der Turmkante / Baugruppe
+    if (hoistStage === 0) {
+      // Stufe 0: Einfaches Holzgeruest & Leiter an der linken Turmkante
+      const lx = tx - 12;
+      const ly = ty + 3 * bs;
+      drawBox(ctx, lx, ly, 0, 3, 3, topZ + 4, '#5d4037', '#8d6e63');
+      drawBox(ctx, lx, ly + 18, 0, 3, 3, topZ + 4, '#5d4037', '#8d6e63');
+      for (let rz = 8; rz <= topZ; rz += 10) {
+        drawBox(ctx, lx, ly + 3, rz, 3, 15, 2, '#a1887f', '#ffe082');
+      }
+    } else if (hoistStage === 1) {
+      // Stufe 1: Flaschenzug (Seilwinde) an der Turmkante
+      const px = tx - 14;
+      const py = ty + 3 * bs + 6;
+      const mastH = topZ + 22;
+      drawBox(ctx, px, py, 0, 6, 6, mastH, '#4e342e', '#795548');
+      drawBox(ctx, px, py, mastH - 4, 24, 6, 4, '#4e342e', '#a1887f');
+      // Umlenkrolle & Seilzug
+      const pulleyTop = toScreen(px + 20, py + 3, mastH - 4);
+      const hookZ = 10 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(12, topZ - 8);
+      const hookPos = toScreen(px + 20, py + 3, hookZ);
+      ctx.save();
+      ctx.strokeStyle = '#ffd54f';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pulleyTop.x, pulleyTop.y);
+      ctx.lineTo(hookPos.x, hookPos.y);
+      ctx.stroke();
+      ctx.fillStyle = '#37474f';
+      ctx.beginPath();
+      ctx.arc(pulleyTop.x, pulleyTop.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff9800';
+      ctx.fillRect(hookPos.x - 4, hookPos.y - 2, 8, 5);
+      ctx.restore();
+    } else if (hoistStage === 2) {
+      // Stufe 2: Schwenkkran (gelber Auslegerkran direkt an der Baugruppe)
+      const cx = tx - 18;
+      const cy = ty + 2 * bs;
+      const craneH = topZ + 32;
+      drawBox(ctx, cx - 4, cy - 4, 0, 14, 14, 6, '#37474f', '#607d8b');
+      drawBox(ctx, cx, cy, 6, 6, 6, craneH - 6, '#f57f17', '#ffca28');
+      // Auslegerarm ueber dem Turm
+      drawBox(ctx, cx - 6, cy, craneH - 5, 58, 6, 5, '#f57f17', '#ffe082');
+      const trolleyX = cx + 22 + Math.sin(hoistAnim * Math.PI * 2) * 14;
+      const armPos = toScreen(trolleyX, cy + 3, craneH - 5);
+      const hookPos = toScreen(trolleyX, cy + 3, Math.max(12, topZ - 4));
+      ctx.save();
+      ctx.strokeStyle = '#eceff1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(armPos.x, armPos.y);
+      ctx.lineTo(hookPos.x, hookPos.y);
+      ctx.stroke();
+      ctx.fillStyle = '#ff6f00';
+      ctx.fillRect(hookPos.x - 6, hookPos.y - 2, 12, 6);
+      ctx.restore();
+    } else if (hoistStage === 3) {
+      // Stufe 3: Mechanischer Lastenaufzug (feste Foerderplattform an Stahlschienen aussen am Turm)
+      const lx = tx - 20;
+      const ly = ty + 2 * bs + 10;
+      const railH = topZ + 18;
+      // Zwei vertikale Fuehrungsschienen
+      drawBox(ctx, lx, ly, 0, 4, 4, railH, '#263238', '#90a4ae');
+      drawBox(ctx, lx, ly + 34, 0, 4, 4, railH, '#263238', '#90a4ae');
+      // Fahrende Aufzugsplattform
+      const platZ = 8 + Math.abs(Math.sin(hoistAnim * Math.PI)) * Math.max(10, topZ - 6);
+      drawBox(ctx, lx + 2, ly + 2, platZ, 18, 34, 4, '#0277bd', '#4fc3f7');
+      drawBox(ctx, lx + 2, ly + 2, platZ + 4, 2, 34, 7, '#f57f17', '#ffd54f');
+    }
+
     const hasScaffold = Game.World.hasRequiredScaffoldForCurrentFloor();
     const targetSlot = Game.World.getTargetTowerSlot(s.player.wx, s.player.wy);
     const hasBlock = s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK');
@@ -414,6 +489,15 @@ Game.WorldRenderer = {
       ctx.fillStyle = '#eceff1';
       ctx.fillText(`Gerüst Stufe ${reqLvl} (2×1) nötig`, warnPos.x, warnPos.y + 11);
       ctx.restore();
+    }
+
+    // Fortschrittsbalken beim Hochheben & Platzieren eines Blocks am Turm
+    if (s.player.placeProgress > 0) {
+      const pBar = toScreen(s.player.wx - 22, s.player.wy, 48);
+      ctx.fillStyle = '#111';
+      ctx.fillRect(pBar.x, pBar.y, 44, 7);
+      ctx.fillStyle = '#4fc3f7';
+      ctx.fillRect(pBar.x + 1, pBar.y + 1, 42 * Math.min(1, s.player.placeProgress), 5);
     }
   }
 };
