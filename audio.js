@@ -3,28 +3,41 @@ window.Game = window.Game || {};
 Game.Audio = {
   ctx: null,
 
-  beep(freq, dur = 0.06, type = 'triangle') {
-    if (!Game.State.data.sound) return;
+  ensureContext() {
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      this.ctx = new AudioCtx();
+      if (AudioCtx) this.ctx = new AudioCtx();
     }
-    const o = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(0.07, this.ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
-    o.connect(g);
-    g.connect(this.ctx.destination);
-    o.start();
-    o.stop(this.ctx.currentTime + dur);
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  },
+
+  beep(freq = 440, duration = 0.05, type = 'sine') {
+    const s = Game.State && Game.State.data;
+    if (s && s.sound === false) return;
+    try {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    } catch (e) {}
   },
 
   toggle() {
-    Game.State.data.sound = !Game.State.data.sound;
-    Game.Storage.save();
-    return Game.State.data.sound;
+    const s = Game.State && Game.State.data;
+    if (!s) return;
+    s.sound = !s.sound;
+    if (s.sound) this.beep(520, 0.06);
   }
 };

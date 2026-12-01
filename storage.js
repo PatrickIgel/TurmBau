@@ -52,7 +52,7 @@ Game.Storage = {
       const raw = localStorage.getItem(Game.Config.SAVE_KEY);
       if (!raw) return false;
       const saved = JSON.parse(raw);
-      if (!saved || ![8, 9, 10, 11, 12, 13, 14].includes(saved.version)) return false;
+      if (!saved || ![8, 9, 10, 11, 12, 13, 14, 15].includes(saved.version)) return false;
 
       const s = Game.State.createDefaultState();
       s.money = Number(saved.money) || 0;
@@ -202,6 +202,9 @@ Game.Storage = {
         }
       }
       Game.State.data = s;
+      if (Game.World && typeof Game.World.invalidateLookupCache === 'function') {
+        Game.World.invalidateLookupCache();
+      }
       return true;
     } catch (err) {
       return false;
@@ -213,6 +216,9 @@ Game.Storage = {
       localStorage.removeItem(Game.Config.SAVE_KEY);
     } catch (err) {}
     Game.State.reset();
+    if (Game.World && typeof Game.World.invalidateLookupCache === 'function') {
+      Game.World.invalidateLookupCache();
+    }
     if (Game.HUD && typeof Game.HUD.resetIncomeTracker === 'function') {
       Game.HUD.resetIncomeTracker();
     }

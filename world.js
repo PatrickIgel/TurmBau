@@ -2,6 +2,82 @@ window.Game = window.Game || {};
 
 Game.World = {
   DIR_ORDER: ['RIGHT', 'DOWN', 'LEFT', 'UP'],
+  _lookupGrid: null,
+  _lookupDirty: true,
+  _lookupSig: '',
+
+  invalidateLookupCache() {
+    this._lookupDirty = true;
+  },
+
+  _computeLookupSignature() {
+    const s = Game.State.data;
+    if (!s) return '';
+    return [
+      s.masonStations.length,
+      s.crusherStations.length,
+      s.refinerStations.length,
+      s.crates.length,
+      s.conveyors.length,
+      s.nextStationId || 0,
+      s.nextCrateId || 0,
+      s.nextConveyorId || 0
+    ].join(':');
+  },
+
+  ensureLookupCache() {
+    const s = Game.State.data;
+    if (!s) return null;
+    const sig = this._computeLookupSignature();
+    if (!this._lookupDirty && this._lookupGrid && this._lookupSig === sig) {
+      return this._lookupGrid;
+    }
+
+    const { ROWS, COLS } = Game.Config;
+    const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+    const putCell = (r, c) => {
+      if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+      if (!grid[r][c]) {
+        grid[r][c] = { station: null, crate: null, conveyor: null };
+      }
+      return grid[r][c];
+    };
+
+    const registerStations = (list, kind) => {
+      for (let i = 0; i < list.length; i++) {
+        const st = list[i];
+        const entry = { kind, station: st };
+        for (let rr = st.r; rr < st.r + 3; rr++) {
+          for (let cc = st.c; cc < st.c + 3; cc++) {
+            const cell = putCell(rr, cc);
+            if (cell) cell.station = entry;
+          }
+        }
+      }
+    };
+
+    registerStations(s.masonStations, 'MASON');
+    registerStations(s.crusherStations, 'CRUSHER');
+    registerStations(s.refinerStations, 'REFINER');
+
+    for (let i = 0; i < s.crates.length; i++) {
+      const cr = s.crates[i];
+      const cell = putCell(cr.r, cr.c);
+      if (cell) cell.crate = cr;
+    }
+
+    for (let i = 0; i < s.conveyors.length; i++) {
+      const cv = s.conveyors[i];
+      const cell = putCell(cv.r, cv.c);
+      if (cell) cell.conveyor = cv;
+    }
+
+    this._lookupGrid = grid;
+    this._lookupSig = sig;
+    this._lookupDirty = false;
+    return grid;
+  },
 
   rotateBuildDir() {
     const s = Game.State.data;
@@ -85,23 +161,11 @@ Game.World = {
   },
 
   getStationAtCell(r, c) {
-    const s = Game.State.data;
-    for (const st of s.masonStations) {
-      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
-        return { kind: 'MASON', station: st };
-      }
-    }
-    for (const st of s.crusherStations) {
-      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
-        return { kind: 'CRUSHER', station: st };
-      }
-    }
-    for (const st of s.refinerStations) {
-      if (c >= st.c && c < st.c + 3 && r >= st.r && r < st.r + 3) {
-        return { kind: 'REFINER', station: st };
-      }
-    }
-    return null;
+    const { ROWS, COLS } = Game.Config;
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+    const grid = this.ensureLookupCache();
+    const cell = grid && grid[r][c];
+    return cell ? cell.station : null;
   },
 
   getMasonAt(wx, wy, pad = 10) {
@@ -139,7 +203,11 @@ Game.World = {
   },
 
   getCrateAtCell(r, c) {
-    return Game.State.data.crates.find(cr => cr.r === r && cr.c === c) || null;
+    const { ROWS, COLS } = Game.Config;
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+    const grid = this.ensureLookupCache();
+    const cell = grid && grid[r][c];
+    return cell ? cell.crate : null;
   },
 
   getNearbyCrate(wx, wy) {
@@ -166,7 +234,11 @@ Game.World = {
   },
 
   getConveyorAtCell(r, c) {
-    return Game.State.data.conveyors.find(cv => cv.r === r && cv.c === c) || null;
+    const { ROWS, COLS } = Game.Config;
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return null;
+    const grid = this.ensureLookupCache();
+    const cell = grid && grid[r][c];
+    return cell ? cell.conveyor : null;
   },
 
   // Findet alle zusammenhaengenden Foerderbaender (orthogonal benachbarte Band-Kette)
@@ -437,6 +509,7 @@ Game.World = {
         paidCost,
         upgrades: { amount: 0 }
       });
+      this.invalidateLookupCache();
       s.inventory.CRATE--;
       this.syncHotbarSlots();
       Game.Audio.beep(380, 0.06);
@@ -484,6 +557,7 @@ Game.World = {
       }
 
       s.conveyors.push(newConv);
+      this.invalidateLookupCache();
 
       // Falls zwei Ketten durch das neue Band verbunden werden, gleicht sich die Kette auf das Level an
       if (inheritedSpeedLvl > 0) {
@@ -495,6 +569,7 @@ Game.World = {
         }
       }
 
+      this.invalidateLookupCache();
       s.inventory[key]--;
       this.syncHotbarSlots();
       Game.Audio.beep(440, 0.06);
@@ -791,6 +866,7 @@ Game.World = {
     const itemKey = (removed.kind === 'CONVEYOR_CROSS' || removed.kind === 'CONVEYOR_SORTER') ? removed.kind : 'CONVEYOR';
     this.handleConveyorRemovedFromChain(removed);
     s.conveyors.splice(idx, 1);
+    this.invalidateLookupCache();
 
     s.inventory[itemKey] = (s.inventory[itemKey] || 0) + 1;
     if (!Array.isArray(s.inventoryCosts[itemKey])) s.inventoryCosts[itemKey] = [];
@@ -968,6 +1044,7 @@ Game.World = {
       return false;
     }
 
+    this.invalidateLookupCache();
     s.inspectedTarget = null;
     s.money += target.refund;
     Game.Entities.spawnDust(wx, wy, 18, '#ffd54f');
