@@ -95,24 +95,41 @@ Game.Projection = {
     return { wx: sx - OX, wy: (sy - OY) / YSCALE };
   },
 
+  getVisibleWorldBounds(canvas = null, margin = 60) {
+    const { OX, OY, YSCALE } = Game.Config;
+    const cam = this.getCamera(canvas);
+    const sx1 = (0 - cam.offsetX) / cam.scale;
+    const sy1 = (0 - cam.offsetY) / cam.scale;
+    const sx2 = (cam.vw - cam.offsetX) / cam.scale;
+    const sy2 = (cam.vh - cam.offsetY) / cam.scale;
+    return {
+      minWx: sx1 - OX - margin,
+      maxWx: sx2 - OX + margin,
+      minWy: (sy1 - OY) / YSCALE - margin,
+      maxWy: (sy2 - OY) / YSCALE + margin,
+      zoom: cam.scale
+    };
+  },
+
   drawBox(ctx, wx, wy, wz, w, d, h, cFront, cTop, blockType = null) {
     const { OX, OY, YSCALE } = Game.Config;
     const x = OX + wx;
     const yBack = OY + wy * YSCALE - wz;
     const yFront = OY + (wy + d) * YSCALE - wz;
     const topH = yFront - yBack;
+    const lowDetail = Game.Projection.zoom < 0.72;
 
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = lowDetail ? 1.4 : 2;
     ctx.strokeStyle = '#0d0f12';
 
     // Vorderseite
     ctx.fillStyle = cFront;
     ctx.fillRect(x, yFront - h, w, h);
 
-    // Subtile Schattierung unten an der Vorderseite fuer Vektor-Tiefe
-    if (h >= 6) {
+    // Subtile Schattierung unten an der Vorderseite fuer Vektor-Tiefe (nur bei normalem/nahem Zoom)
+    if (!lowDetail && h >= 6) {
       ctx.fillStyle = 'rgba(13, 15, 18, 0.14)';
       ctx.fillRect(x, yFront - Math.min(3, h * 0.25), w, Math.min(3, h * 0.25));
     }
@@ -122,15 +139,16 @@ Game.Projection = {
     ctx.fillStyle = cTop;
     ctx.fillRect(x, yBack - h, w, topH);
 
-    // Weiches Top-Highlight an der vorderen Kante (Vorschlag 5 Vektor-Look)
-    if (topH >= 5 && w >= 6) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
-      ctx.fillRect(x + 1.5, yFront - h - 2.5, w - 3, 2);
-    }
+    // Weiches Top-Highlight & Material-Details ab mittlerer Zoomstufe (>= 0.72)
+    if (!lowDetail) {
+      if (topH >= 5 && w >= 6) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+        ctx.fillRect(x + 1.5, yFront - h - 2.5, w - 3, 2);
+      }
 
-    // Materialspezifische Vektor-Details (ueber Game.Projection aufrufen, da drawBox oft destrukturiert wird)
-    if (blockType && w >= 9 && topH >= 7) {
-      Game.Projection.drawBlockDetail(ctx, x, yBack - h, yFront - h, w, topH, h, blockType);
+      if (blockType && w >= 9 && topH >= 7) {
+        Game.Projection.drawBlockDetail(ctx, x, yBack - h, yFront - h, w, topH, h, blockType);
+      }
     }
 
     ctx.strokeRect(x, yBack - h, w, topH);
