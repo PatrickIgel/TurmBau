@@ -32,23 +32,134 @@ canvas {
 .hud-top {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 8px;
+  align-items: start;
+  gap: 10px;
   width: 100%;
+  padding-right: 198px;
 }
 
 .hud-top-left {
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  gap: 8px;
+}
+
+.zoom-controls {
+  padding: 4px 6px;
+  gap: 4px;
+}
+
+.zoom-btn,
+.zoom-reset-btn {
+  border: 2px solid #111;
+  border-radius: 6px;
+  background: #2f3640;
+  color: #f5f6fa;
+  font-weight: 800;
+  font-size: 12px;
+  cursor: pointer;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.zoom-btn {
+  width: 28px;
+  font-size: 15px;
+}
+
+.zoom-reset-btn {
+  padding: 0 8px;
+  min-width: 48px;
+  color: #ffd54f;
+}
+
+.zoom-btn:hover,
+.zoom-reset-btn:hover {
+  background: #3d4653;
 }
 
 .hud-shops-center {
   justify-self: center;
 }
 
-.hud-top-right-spacer {
-  width: 44px;
+/* Aktive Aufgabe zwischen Shops und rechtem Progress-Panel */
+.hud-quest {
+  justify-self: end;
+  width: 230px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 10px;
+  font-size: 11px;
+  border-color: #111;
+}
+
+.hud-quest.completed {
+  border-color: #2e7d32;
+}
+
+.quest-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.quest-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #90caf9;
+}
+
+.quest-reward {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffd54f;
+}
+
+.quest-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.quest-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.quest-bar-wrap {
+  flex: 1;
+  width: auto;
+  height: 10px;
+}
+
+.quest-bar-fill {
+  background: linear-gradient(90deg, #ffb300, #ffd54f);
+}
+
+.hud-quest.completed .quest-bar-fill {
+  background: #4caf50;
+}
+
+.quest-pct {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffd54f;
+}
+
+.hud-quest.completed .quest-pct {
+  color: #81c784;
 }
 
 .gear-btn {

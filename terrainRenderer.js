@@ -89,15 +89,7 @@ Object.assign(Game.WorldRenderer, {
   },
 
   drawTerrainAndGrid(ctx, s) {
-    const { W, H, OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES } = Game.Config;
-
-    // 1. Nahtloser, weicher Wiesen-Hintergrund ohne harte Horizontkante am oberen Rand
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, '#7cb342');
-    bgGrad.addColorStop(0.55, '#73a93d');
-    bgGrad.addColorStop(1, '#689b35');
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
+    const { OX, OY, YSCALE, TILE, GX, GY, COLS, ROWS, TILES } = Game.Config;
 
     // Exakte, pixelgenaue Bildschirmgrenzen des Spielfeld-Rasters (ab Reihe 2)
     const startRow = 2;

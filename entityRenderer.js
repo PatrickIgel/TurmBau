@@ -281,6 +281,12 @@ Game.EntityRenderer = {
     const s = Game.State.data;
     const { toScreen } = Game.Projection;
     const ER = Game.EntityRenderer;
+    const cam = Game.Projection.getCamera(ctx.canvas);
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(cam.offsetX * cam.dpr, cam.offsetY * cam.dpr);
+    ctx.scale(cam.scale * cam.dpr, cam.scale * cam.dpr);
 
     const actors = [...s.workers, { ...s.player, isPlayer: true }].sort((a, b) => a.wy - b.wy);
     actors.forEach(a => {
@@ -302,5 +308,7 @@ Game.EntityRenderer = {
       ctx.fillStyle = '#ffeb3b';
       ctx.fillText(pop.text, p.x, p.y);
     });
+
+    ctx.restore();
   }
 };

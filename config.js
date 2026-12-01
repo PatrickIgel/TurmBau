@@ -4,7 +4,7 @@ Game.Config = {
   W: 1280,
   H: 720,
   OX: 60,
-  OY: 80,
+  OY: 124,
   YSCALE: 1.0,
   TILE: 25,
   GX: 190,
@@ -331,5 +331,12 @@ Game.Config = {
   TILES: {
     GRASS: 0,
     PATH: 1
-  }
+  },
+  TASKS: [
+    { id: 'BLOCKS_10', type: 'BLOCKS', target: 10, reward: 16,  title: 'Platziere 10 Blöcke' },
+    { id: 'FLOOR_1',   type: 'FLOORS', target: 1,  reward: 32,  title: 'Baue 1. Etage' },
+    { id: 'FLOOR_2',   type: 'FLOORS', target: 2,  reward: 64,  title: 'Baue 2 Etagen' },
+    { id: 'FLOOR_5',   type: 'FLOORS', target: 5,  reward: 200, title: 'Baue 5 Etagen' },
+    { id: 'FLOOR_10',  type: 'FLOORS', target: 10, reward: 500, title: 'Baue 10 Etagen' }
+  ]
 };

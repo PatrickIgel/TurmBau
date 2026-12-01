@@ -259,6 +259,28 @@ Game.WorldRenderer = {
     const rawDef = BLOCK_TYPES.RAW;
     const stoneDef = BLOCK_TYPES.STONE;
 
+    const cam = Game.Projection.getCamera(ctx.canvas);
+    const targetW = Math.round(cam.vw * cam.dpr);
+    const targetH = Math.round(cam.vh * cam.dpr);
+    if (ctx.canvas.width !== targetW || ctx.canvas.height !== targetH) {
+      ctx.canvas.width = targetW;
+      ctx.canvas.height = targetH;
+    }
+
+    // Vollflaechiger nahtloser Wiesen-Hintergrund ueber den gesamten Viewport
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, targetH);
+    bgGrad.addColorStop(0, '#7cb342');
+    bgGrad.addColorStop(0.55, '#73a93d');
+    bgGrad.addColorStop(1, '#689b35');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, targetW, targetH);
+
+    // Kamera-Zoom & Versatz auf die gesamte Spielwelt anwenden
+    ctx.translate(cam.offsetX * cam.dpr, cam.offsetY * cam.dpr);
+    ctx.scale(cam.scale * cam.dpr, cam.scale * cam.dpr);
+
     // 1. Sauberer 2.5D-Gelaendehintergrund, Wege & pixelgenaues Bau-Raster
     WR.drawTerrainAndGrid(ctx, s);
 
@@ -288,5 +310,7 @@ Game.WorldRenderer = {
     // 9. Ablage-Palette, Hebewerke & 8x8 Turm (towerRenderer.js)
     WR.drawStagingPallet(ctx, s, stoneDef, BLOCK_TYPES, WR);
     WR.drawTower(ctx, s, stoneDef, BLOCK_TYPES, WR);
+
+    ctx.restore();
   }
 };

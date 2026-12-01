@@ -2,6 +2,13 @@ window.Game = window.Game || {};
 
 Game.Input = {
   keys: {},
+  isPanning: false,
+  panMoved: false,
+  lastPanX: 0,
+  lastPanY: 0,
+  activeTouches: new Map(),
+  lastPinchDist: null,
+  lastPinchMid: null,
 
   init(canvas) {
     window.addEventListener('keydown', e => {
@@ -13,6 +20,15 @@ Game.Input = {
       }
       if (e.key === 'r' || e.key === 'R') {
         Game.World.rotateBuildDir();
+      }
+      if (e.key === '+' || e.key === '=') {
+        Game.Projection.setZoom(Game.Projection.zoom * 1.15, null, null, canvas);
+      }
+      if (e.key === '-' || e.key === '_') {
+        Game.Projection.setZoom(Game.Projection.zoom / 1.15, null, null, canvas);
+      }
+      if (e.key === '0') {
+        Game.Projection.resetView();
       }
       if (e.key >= '1' && e.key <= String(Game.Config.HOTBAR_SLOTS)) {
         Game.HUD.selectHotbarSlot(Number(e.key) - 1);
@@ -58,6 +74,19 @@ Game.Input = {
     document.getElementById('settingsBtn').onclick = () => Game.HUD.openSettingsModal();
     document.getElementById('closeSettingsModal').onclick = () => Game.HUD.closeSettingsModal();
 
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const zoomResetBtn = document.getElementById('zoomResetBtn');
+    if (zoomInBtn) {
+      zoomInBtn.onclick = () => Game.Projection.setZoom(Game.Projection.zoom * 1.15, null, null, canvas);
+    }
+    if (zoomOutBtn) {
+      zoomOutBtn.onclick = () => Game.Projection.setZoom(Game.Projection.zoom / 1.15, null, null, canvas);
+    }
+    if (zoomResetBtn) {
+      zoomResetBtn.onclick = () => Game.Projection.resetView();
+    }
+
     document.getElementById('helperShopBtn').onclick = () => Game.HUD.openHelperModal();
     document.getElementById('closeHelperModal').onclick = () => Game.HUD.closeHelperModal();
     document.getElementById('tabHireBtn').onclick = () => Game.HUD.setHelperTab('HIRE');
@@ -86,16 +115,87 @@ Game.Input = {
       Game.HUD.closeSettingsModal();
     };
 
+    // Mausrad-Zoom direkt auf das Spielfeld (zum Mauszeiger hin)
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      Game.Projection.setZoom(Game.Projection.zoom * factor, e.clientX, e.clientY, canvas);
+    }, { passive: false });
+
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+
     canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') {
+        this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.activeTouches.size === 2) {
+          const pts = Array.from(this.activeTouches.values());
+          this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          this.lastPinchMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+          return;
+        }
+      }
+
+      // Mittlere/rechte Maustaste oder Alt+Klick verschiebt die Kamera
+      if (e.button === 1 || e.button === 2 || e.altKey) {
+        this.isPanning = true;
+        this.panMoved = false;
+        this.lastPanX = e.clientX;
+        this.lastPanY = e.clientY;
+        return;
+      }
+
       this.handlePointer(canvas, e, true);
     });
+
+    window.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch' && this.activeTouches.has(e.pointerId)) {
+        this.activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.activeTouches.size === 2) {
+          const pts = Array.from(this.activeTouches.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+          if (this.lastPinchDist && this.lastPinchDist > 10) {
+            const ratio = dist / this.lastPinchDist;
+            Game.Projection.setZoom(Game.Projection.zoom * ratio, mid.x, mid.y, canvas);
+          }
+          if (this.lastPinchMid) {
+            Game.Projection.panBy(mid.x - this.lastPinchMid.x, mid.y - this.lastPinchMid.y, canvas);
+          }
+          this.lastPinchDist = dist;
+          this.lastPinchMid = mid;
+          return;
+        }
+      }
+
+      if (this.isPanning) {
+        const dx = e.clientX - this.lastPanX;
+        const dy = e.clientY - this.lastPanY;
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) this.panMoved = true;
+        Game.Projection.panBy(dx, dy, canvas);
+        this.lastPanX = e.clientX;
+        this.lastPanY = e.clientY;
+      }
+    });
+
+    const endPointer = e => {
+      if (e.pointerType === 'touch') {
+        this.activeTouches.delete(e.pointerId);
+        if (this.activeTouches.size < 2) {
+          this.lastPinchDist = null;
+          this.lastPinchMid = null;
+        }
+      }
+      if (this.isPanning) {
+        this.isPanning = false;
+      }
+    };
+
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
   },
 
   handlePointer(canvas, e, isClick) {
-    const rect = canvas.getBoundingClientRect();
-    const sx = (e.clientX - rect.left) * (Game.Config.W / rect.width);
-    const sy = (e.clientY - rect.top) * (Game.Config.H / rect.height);
-    const wPos = Game.Projection.toWorld(sx, sy);
+    const wPos = Game.Projection.clientToWorld(e.clientX, e.clientY, canvas);
     Game.World.interactAt(wPos.wx, wPos.wy, isClick);
   }
 };

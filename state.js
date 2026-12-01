@@ -32,9 +32,11 @@ Game.State = {
   createDefaultState() {
     return {
       version: 15,
-      money: 10000,
+      money: 8,
       floor: 1,
       placedInFloor: 0,
+      totalBlocksPlaced: 0,
+      taskIndex: 0,
       sound: true,
       inspectedTarget: null,
       activeUpgradeModalTarget: null,

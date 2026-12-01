@@ -670,12 +670,20 @@ Game.HUD = {
     }
   },
 
+  syncZoomLabel() {
+    const btn = document.getElementById('zoomResetBtn');
+    if (btn && Game.Projection) {
+      btn.textContent = `${Math.round(Game.Projection.zoom * 100)}%`;
+    }
+  },
+
   syncButtons() {
     const s = Game.State.data;
     const soundBtn = document.getElementById('soundBtn');
     if (soundBtn) {
       soundBtn.textContent = 'TON: ' + (s.sound ? 'AN' : 'AUS');
     }
+    this.syncZoomLabel();
   },
 
   update(dt) {
@@ -716,6 +724,24 @@ Game.HUD = {
     document.getElementById('floorTxt').textContent = `${s.floor}`;
     document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
     document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;
+
+    // Aktive Aufgabe & Live-Fortschritt (%) zwischen Shops und rechtem Progress-Panel
+    if (Game.Economy && typeof Game.Economy.getActiveTaskStatus === 'function') {
+      const qStatus = Game.Economy.getActiveTaskStatus();
+      const questPanel = document.getElementById('questPanel');
+      const questTitleEl = document.getElementById('questTitleTxt');
+      const questRewardEl = document.getElementById('questRewardTxt');
+      const questBarEl = document.getElementById('questBar');
+      const questPctEl = document.getElementById('questPctTxt');
+
+      if (questPanel && questTitleEl && questRewardEl && questBarEl && questPctEl) {
+        questPanel.classList.toggle('completed', Boolean(qStatus.done));
+        questTitleEl.textContent = qStatus.title;
+        questRewardEl.textContent = qStatus.done ? 'FERTIG' : `+${qStatus.reward} EUR`;
+        questBarEl.style.width = `${qStatus.pct}%`;
+        questPctEl.textContent = `${qStatus.pct}%`;
+      }
+    }
     document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
     document.getElementById('masonRawTxt').textContent = `${totalMasonRaw}/${totalMasonMax}`;
     document.getElementById('cutTxt').textContent = `${totalMasonCut}/${totalMasonMax}`;

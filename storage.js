@@ -11,6 +11,8 @@ Game.Storage = {
         money: s.money,
         floor: s.floor,
         placedInFloor: s.placedInFloor,
+        totalBlocksPlaced: s.totalBlocksPlaced || 0,
+        taskIndex: s.taskIndex || 0,
         sound: s.sound,
         quarry: s.quarry,
         mines: s.mines,
@@ -56,6 +58,10 @@ Game.Storage = {
       s.money = Number(saved.money) || 0;
       s.floor = Math.max(1, Number(saved.floor) || 1);
       s.placedInFloor = Math.max(0, Math.min(63, Number(saved.placedInFloor) || 0));
+      const derivedBlocks = (s.floor - 1) * Game.Config.BLOCKS_PER_FLOOR + s.placedInFloor;
+      s.totalBlocksPlaced = Math.max(derivedBlocks, Number(saved.totalBlocksPlaced) || 0);
+      const maxTasks = Array.isArray(Game.Config.TASKS) ? Game.Config.TASKS.length : 0;
+      s.taskIndex = Math.max(0, Math.min(maxTasks, Number(saved.taskIndex) || 0));
       s.sound = saved.sound !== undefined ? Boolean(saved.sound) : true;
       s.helperHireCost = Number(saved.helperHireCost) || Game.Config.HELPER_HIRE_BASE_COST;
       s.nextHelperId = Number(saved.nextHelperId) || 1;

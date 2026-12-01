@@ -1,6 +1,90 @@
 window.Game = window.Game || {};
 
 Game.Projection = {
+  zoom: 1.0,
+  panX: 0,
+  panY: 0,
+  MIN_ZOOM: 0.5,
+  MAX_ZOOM: 2.25,
+
+  getCamera(canvas) {
+    const { W, H } = Game.Config;
+    const rect = canvas && canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : null;
+    const vw = Math.max(320, Math.round((rect && rect.width) || window.innerWidth || W));
+    const vh = Math.max(240, Math.round((rect && rect.height) || window.innerHeight || H));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const z = this.zoom;
+    const baseOffsetY = Math.max(0, (vh - H) * 0.35);
+    const offsetX = vw * 0.5 - (W * 0.5) * z + this.panX;
+    const offsetY = vh * 0.5 - (H * 0.5 - baseOffsetY) * z + this.panY;
+
+    return { vw, vh, dpr, scale: z, offsetX, offsetY };
+  },
+
+  setZoom(newZoom, pivotClientX = null, pivotClientY = null, canvas = null) {
+    const targetCanvas = canvas || document.getElementById('gameCanvas');
+    const clamped = Math.max(this.MIN_ZOOM, Math.min(this.MAX_ZOOM, Number(newZoom) || 1));
+
+    if (targetCanvas && typeof pivotClientX === 'number' && typeof pivotClientY === 'number') {
+      const rect = targetCanvas.getBoundingClientRect();
+      const px = pivotClientX - rect.left;
+      const py = pivotClientY - rect.top;
+      const before = this.getCamera(targetCanvas);
+      const designX = (px - before.offsetX) / before.scale;
+      const designY = (py - before.offsetY) / before.scale;
+
+      this.zoom = clamped;
+      const after = this.getCamera(targetCanvas);
+      this.panX += px - (after.offsetX + designX * after.scale);
+      this.panY += py - (after.offsetY + designY * after.scale);
+    } else {
+      this.zoom = clamped;
+    }
+
+    this.clampPan(targetCanvas);
+    if (Game.HUD && typeof Game.HUD.syncZoomLabel === 'function') {
+      Game.HUD.syncZoomLabel();
+    }
+  },
+
+  panBy(dx, dy, canvas = null) {
+    const targetCanvas = canvas || document.getElementById('gameCanvas');
+    this.panX += dx;
+    this.panY += dy;
+    this.clampPan(targetCanvas);
+  },
+
+  resetView() {
+    this.zoom = 1.0;
+    this.panX = 0;
+    this.panY = 0;
+    if (Game.HUD && typeof Game.HUD.syncZoomLabel === 'function') {
+      Game.HUD.syncZoomLabel();
+    }
+  },
+
+  clampPan(canvas = null) {
+    const { W, H } = Game.Config;
+    const targetCanvas = canvas || document.getElementById('gameCanvas');
+    const cam = this.getCamera(targetCanvas);
+    const maxPanX = Math.max(260, W * cam.scale * 0.55);
+    const maxPanY = Math.max(220, H * cam.scale * 0.55);
+    this.panX = Math.max(-maxPanX, Math.min(maxPanX, this.panX));
+    this.panY = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
+  },
+
+  clientToWorld(clientX, clientY, canvas = null) {
+    const targetCanvas = canvas || document.getElementById('gameCanvas');
+    const rect = targetCanvas.getBoundingClientRect();
+    const px = clientX - rect.left;
+    const py = clientY - rect.top;
+    const cam = this.getCamera(targetCanvas);
+    const sx = (px - cam.offsetX) / cam.scale;
+    const sy = (py - cam.offsetY) / cam.scale;
+    return this.toWorld(sx, sy);
+  },
+
   toScreen(wx, wy, wz = 0) {
     const { OX, OY, YSCALE } = Game.Config;
     return { x: OX + wx, y: OY + wy * YSCALE - wz };

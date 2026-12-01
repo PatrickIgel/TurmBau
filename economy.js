@@ -194,6 +194,86 @@ Game.Economy = {
     return true;
   },
 
+  getActiveTaskStatus() {
+    const s = Game.State.data;
+    const tasks = Game.Config.TASKS || [];
+    const idx = Math.max(0, Number(s.taskIndex) || 0);
+    if (idx >= tasks.length) {
+      return {
+        done: true,
+        index: idx,
+        totalTasks: tasks.length,
+        title: 'Alle Aufgaben erledigt!',
+        reward: 0,
+        current: 1,
+        target: 1,
+        pct: 100
+      };
+    }
+
+    const task = tasks[idx];
+    const completedFloors = Math.max(0, (s.floor || 1) - 1);
+    const totalBlocks = Math.max(
+      Number(s.totalBlocksPlaced) || 0,
+      completedFloors * Game.Config.BLOCKS_PER_FLOOR + (Number(s.placedInFloor) || 0)
+    );
+    const current = task.type === 'BLOCKS' ? totalBlocks : completedFloors;
+    const pct = Math.max(0, Math.min(100, Math.floor((current / task.target) * 100)));
+
+    return {
+      done: false,
+      index: idx,
+      totalTasks: tasks.length,
+      task,
+      title: task.title,
+      reward: task.reward,
+      current,
+      target: task.target,
+      pct
+    };
+  },
+
+  checkTasks(popupWx, popupWy) {
+    const s = Game.State.data;
+    const tasks = Game.Config.TASKS || [];
+    let completedAny = false;
+
+    while ((Number(s.taskIndex) || 0) < tasks.length) {
+      const status = this.getActiveTaskStatus();
+      if (status.done || status.current < status.target) break;
+
+      const reward = status.reward;
+      s.money += reward;
+      s.taskIndex = (Number(s.taskIndex) || 0) + 1;
+      completedAny = true;
+
+      if (Game.HUD && typeof Game.HUD.recordIncome === 'function') {
+        Game.HUD.recordIncome(reward);
+      }
+
+      const px = typeof popupWx === 'number' ? popupWx : (s.player ? s.player.wx : 500);
+      const py = typeof popupWy === 'number' ? popupWy : (s.player ? s.player.wy : 260);
+      if (Game.Entities && typeof Game.Entities.spawnDust === 'function') {
+        Game.Entities.spawnDust(px, py, 34, '#ffd54f');
+      }
+      s.popups.push({
+        wx: px,
+        wy: py - 14,
+        wz: 56,
+        text: `AUFGABE! +${reward} EUR`,
+        life: 1.5
+      });
+      if (Game.Audio && typeof Game.Audio.beep === 'function') {
+        Game.Audio.beep(780, 0.16, 'sine');
+      }
+    }
+
+    if (completedAny && Game.Storage && typeof Game.Storage.save === 'function') {
+      Game.Storage.save();
+    }
+    return completedAny;
+  },
+
   placeBlockAt(idx, wx, wy, blockType = 'STONE') {
     const s = Game.State.data;
     if (idx < 0 || idx >= Game.Config.BLOCKS_PER_FLOOR || s.tower.grid[idx]) return false;
@@ -201,6 +281,7 @@ Game.Economy = {
     const bDef = this.getBlockDef(blockType);
     s.tower.grid[idx] = bDef.id;
     s.placedInFloor++;
+    s.totalBlocksPlaced = (Number(s.totalBlocksPlaced) || 0) + 1;
     const earned = Math.max(1, Math.round(bDef.val));
 
     if (s.placedInFloor >= Game.Config.BLOCKS_PER_FLOOR) {
@@ -218,6 +299,8 @@ Game.Economy = {
     Game.Entities.spawnDust(wx, wy, 20, bDef.top);
     s.popups.push({ wx, wy, wz: 40, text: '+' + earned + ' EUR', life: 1.0 });
     Game.Audio.beep(520, 0.06);
+
+    this.checkTasks(wx, wy);
     return true;
   },
 
