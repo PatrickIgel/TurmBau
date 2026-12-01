@@ -312,27 +312,37 @@ Game.World = {
     const r = Math.floor((wy - GY) / TILE);
     if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
 
+    // Alles was platziert werden kann wird ueber dem Igel (oberhalb seiner Standposition) angezeigt und gesetzt
+    const targetC = c;
+    const targetR = r - 1;
+    const inPlayableBounds1x1 = targetC >= 0 && targetC < COLS && targetR >= 2 && targetR < ROWS;
+
     if (key === 'PATH') {
-      const valid = !this.isCellOccupiedByStructure(r, c)
-        && !Game.Pathfinding.isMineZoneCell(r, c)
-        && Game.State.data.grid[r][c] !== Game.Config.TILES.PATH;
-      return { key: 'PATH', c, r, w: 1, h: 1, valid };
+      const valid = inPlayableBounds1x1
+        && !this.isCellOccupiedByStructure(targetR, targetC)
+        && !Game.Pathfinding.isMineZoneCell(targetR, targetC)
+        && Game.State.data.grid[targetR][targetC] !== Game.Config.TILES.PATH;
+      return { key: 'PATH', c: targetC, r: targetR, w: 1, h: 1, valid };
     }
 
     if (key === 'CRATE') {
-      const valid = !this.isCellOccupiedByStructure(r, c) && !Game.Pathfinding.isMineZoneCell(r, c);
-      return { key: 'CRATE', c, r, w: 1, h: 1, valid };
+      const valid = inPlayableBounds1x1
+        && !this.isCellOccupiedByStructure(targetR, targetC)
+        && !Game.Pathfinding.isMineZoneCell(targetR, targetC);
+      return { key: 'CRATE', c: targetC, r: targetR, w: 1, h: 1, valid };
     }
 
     if (key === 'CONVEYOR' || key === 'CONVEYOR_CROSS' || key === 'CONVEYOR_SORTER') {
-      const valid = !this.isCellOccupiedByStructure(r, c) && !Game.Pathfinding.isMineZoneCell(r, c);
-      return { key, c, r, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
+      const valid = inPlayableBounds1x1
+        && !this.isCellOccupiedByStructure(targetR, targetC)
+        && !Game.Pathfinding.isMineZoneCell(targetR, targetC);
+      return { key, c: targetC, r: targetR, w: 1, h: 1, dir: Game.State.data.buildDir || 'RIGHT', valid };
     }
 
     if (key === 'PULLEY' || key === 'JIB_CRANE' || key === 'FREIGHT_LIFT') {
       // 2x1 Hebewerk direkt an der Ablagezone / Turmkante (Spalten 20-21, Reihen 7-14)
       const sc = COLS - 2;
-      const sr = Math.max(7, Math.min(14, r));
+      const sr = Math.max(7, Math.min(14, targetR));
       const def = Game.Config.BUILD_ITEMS[key];
       const curStage = (Game.State.data.tower && Game.State.data.tower.hoistStage) || 0;
       const valid = Boolean(def && curStage === def.hoistStage - 1);
@@ -346,7 +356,7 @@ Game.World = {
       if (lvl === 0) {
         // Basis-Geruest (2x1): Muss direkt an der rechten Seite neben dem Turm (Spalten 20-21, Reihen 6-15) stehen
         const sc = COLS - 2; // 20 (belegt Spalten 20 und 21 -> 2x1)
-        const sr = Math.max(6, Math.min(15, r));
+        const sr = Math.max(6, Math.min(15, targetR));
         const valid = lvl < maxAllowedLevel
           && !this.isCellOccupiedByStructure(sr, sc)
           && !this.isCellOccupiedByStructure(sr, sc + 1)
@@ -362,32 +372,24 @@ Game.World = {
       }
     }
 
-    if (key === 'PULLEY' || key === 'JIB_CRANE' || key === 'FREIGHT_LIFT') {
-      const def = Game.Config.BUILD_ITEMS[key];
-      s.tower.hoistStage = def.hoistStage;
-      s.tower.hoistSpeedLvl = 0;
-      s.inventory[key]--;
-      this.syncHotbarSlots();
-
-      const stageDef = Game.Economy.getHoistStageDef(def.hoistStage);
-      Game.Entities.spawnDust(774, 275, 28, '#ffd54f');
-      s.popups.push({ wx: 774, wy: 275, wz: 42, text: `${stageDef.shortName} MONTIERT!`, life: 1.2 });
-      Game.Audio.beep(660, 0.12, 'sine');
-      Game.HUD.renderHotbar();
-      Game.HUD.renderBuildModal();
-      Game.Storage.save();
-      return true;
-    }
-
     if (key === 'MASON' || key === 'CRUSHER' || key === 'REFINER') {
-      const sc = Math.max(0, Math.min(COLS - 3, c - 1));
-      const sr = Math.max(2, Math.min(ROWS - 3, r - 1));
-      let valid = true;
-      for (let rr = sr; rr < sr + 3; rr++) {
-        for (let cc = sc; cc < sc + 3; cc++) {
-          if (this.isCellOccupiedByStructure(rr, cc) || Game.Pathfinding.isMineZoneCell(rr, cc)) {
-            valid = false;
+      // 3x3 Station komplett oberhalb des Igels platzieren (untere Kante bei Reihe r - 1), damit der Igel nie darin stecken bleibt
+      const sc = Math.max(0, Math.min(COLS - 3, targetC - 1));
+      const sr = r - 3;
+      let valid = sr >= 2 && sr <= ROWS - 3;
+      if (valid) {
+        for (let rr = sr; rr < sr + 3; rr++) {
+          for (let cc = sc; cc < sc + 3; cc++) {
+            if (this.isCellOccupiedByStructure(rr, cc) || Game.Pathfinding.isMineZoneCell(rr, cc)) {
+              valid = false;
+            }
           }
+        }
+        // Zusaetzliche Sicherheitspruefung, dass die Kollisionsbox des Gebaeudes nicht den Igel ueberlappt
+        const bCx = GX + (sc + 1.5) * TILE;
+        const bCy = GY + (sr + 1.5) * TILE;
+        if (wx > bCx - 14 && wx < bCx + 14 && wy > bCy - 26 && wy < bCy + 26) {
+          valid = false;
         }
       }
       return { key, c: sc, r: sr, w: 3, h: 3, dir: Game.State.data.buildDir || 'RIGHT', valid };
