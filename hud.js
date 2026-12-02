@@ -6,6 +6,7 @@ Game.HUD = {
   selectedHelperId: null,
   incomeEvents: [],
   incomeWindowStart: performance.now(),
+  _lastHudCache: {},
 
   recordIncome(amount) {
     if (!amount || amount <= 0) return;
@@ -728,27 +729,42 @@ Game.HUD = {
     const totalRefined = s.refinerStations.reduce((sum, st) => sum + st.refinedStored.length, 0);
     const totalRefinerMax = s.refinerStations.reduce((sum, st) => sum + st.max, 0);
 
+    const c = this._lastHudCache;
+    const setTxt = (id, val) => {
+      if (c[id] !== val) {
+        c[id] = val;
+        const el = document.getElementById(id);
+        if (el) el.textContent = val;
+      }
+    };
+
     const reqScaffold = Math.max(0, (s.floor || 1) - 1);
     const curScaffold = (s.tower && s.tower.scaffoldLevel) || 0;
-    const scaffoldEl = document.getElementById('scaffoldTxt');
-    if (scaffoldEl) {
-      scaffoldEl.textContent = reqScaffold === 0 ? `St. ${curScaffold}` : `${curScaffold}/${reqScaffold}`;
-      scaffoldEl.style.color = curScaffold < reqScaffold ? '#ff8a65' : '#a5d6a7';
+    const scaffoldStr = reqScaffold === 0 ? `St. ${curScaffold}` : `${curScaffold}/${reqScaffold}`;
+    const scaffoldColor = curScaffold < reqScaffold ? '#ff8a65' : '#a5d6a7';
+    if (c.scaffoldStr !== scaffoldStr || c.scaffoldColor !== scaffoldColor) {
+      c.scaffoldStr = scaffoldStr;
+      c.scaffoldColor = scaffoldColor;
+      const scaffoldEl = document.getElementById('scaffoldTxt');
+      if (scaffoldEl) {
+        scaffoldEl.textContent = scaffoldStr;
+        scaffoldEl.style.color = scaffoldColor;
+      }
     }
 
-    document.getElementById('moneyTxt').textContent = s.money.toLocaleString('de-DE') + ' EUR';
-    const incomeEl = document.getElementById('incomeTxt');
-    if (incomeEl) {
-      const avgIncome = this.getAverageIncomePerMinute();
-      const formattedIncome = avgIncome.toLocaleString('de-DE', {
-        minimumFractionDigits: avgIncome > 0 && avgIncome < 10 ? 1 : 0,
-        maximumFractionDigits: avgIncome < 10 ? 1 : 0
-      });
-      incomeEl.textContent = `${formattedIncome} EUR/Min`;
+    setTxt('moneyTxt', s.money.toLocaleString('de-DE') + ' EUR');
+    const avgIncome = this.getAverageIncomePerMinute();
+    const formattedIncome = avgIncome.toLocaleString('de-DE', {
+      minimumFractionDigits: avgIncome > 0 && avgIncome < 10 ? 1 : 0,
+      maximumFractionDigits: avgIncome < 10 ? 1 : 0
+    });
+    setTxt('incomeTxt', `${formattedIncome} EUR/Min`);
+    setTxt('floorTxt', `${s.floor}`);
+    setTxt('layerTxt', `${s.placedInFloor}/64`);
+    if (c.placedInFloor !== s.placedInFloor) {
+      c.placedInFloor = s.placedInFloor;
+      document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;
     }
-    document.getElementById('floorTxt').textContent = `${s.floor}`;
-    document.getElementById('layerTxt').textContent = `${s.placedInFloor}/64`;
-    document.getElementById('layerBar').style.width = `${(s.placedInFloor / 64) * 100}%`;
 
     // Aktive Aufgabe & Live-Fortschritt (%) zwischen Shops und rechtem Progress-Panel
     if (Game.Economy && typeof Game.Economy.getActiveTaskStatus === 'function') {
@@ -767,13 +783,13 @@ Game.HUD = {
         questPctEl.textContent = `${qStatus.pct}%`;
       }
     }
-    document.getElementById('rawTxt').textContent = `${s.quarry.rawStored}/${s.quarry.max}`;
-    document.getElementById('masonRawTxt').textContent = `${totalMasonRaw}/${totalMasonMax}`;
-    document.getElementById('cutTxt').textContent = `${totalMasonCut}/${totalMasonMax}`;
-    document.getElementById('crusherTxt').textContent = `${totalCrusherDust}/${totalCrusherMax}`;
-    document.getElementById('refinerTxt').textContent = `${totalRefined}/${totalRefinerMax}`;
-    document.getElementById('helperCountTxt').textContent = s.workers.length;
-    document.getElementById('tabHelperCount').textContent = s.workers.length;
+    setTxt('rawTxt', `${s.quarry.rawStored}/${s.quarry.max}`);
+    setTxt('masonRawTxt', `${totalMasonRaw}/${totalMasonMax}`);
+    setTxt('cutTxt', `${totalMasonCut}/${totalMasonMax}`);
+    setTxt('crusherTxt', `${totalCrusherDust}/${totalCrusherMax}`);
+    setTxt('refinerTxt', `${totalRefined}/${totalRefinerMax}`);
+    setTxt('helperCountTxt', String(s.workers.length));
+    setTxt('tabHelperCount', String(s.workers.length));
 
     const localUpgs = this.getLocalUpgrades();
     const upgs = Object.values(localUpgs);
@@ -797,39 +813,47 @@ Game.HUD = {
       }
     }
 
-    // Upgraden-Button unten rechts aktualisieren, sobald auf ein Gebaeude/Kiste/Band geschaut wird
+    // Upgraden-Button unten rechts nur bei Aenderung aktualisieren
     const upgradeBtn = document.getElementById('upgradeBtn');
     if (upgradeBtn) {
       const upgTarget = Game.World.getLookedAtUpgradeable();
-      if (upgTarget) {
-        upgradeBtn.classList.remove('hidden');
-        const shortLabels = {
-          QUARRY: 'BRUCH',
-          MINE: 'MINE',
-          MASON: 'METZ',
-          CRUSHER: 'ZERK',
-          REFINER: 'VERED',
-          CRATE: 'KISTE',
-          CONVEYOR: upgTarget.subKind === 'CONVEYOR_SORTER'
-            ? 'SORTIERER'
-            : (upgTarget.subKind === 'CONVEYOR_CROSS' ? 'KREUZUNG' : `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`),
-          HOIST: 'HEBEWERK'
-        };
-        upgradeBtn.innerHTML = `UPGRADEN<br><small>${shortLabels[upgTarget.kind] || 'OBJEKT'}</small>`;
-      } else {
-        upgradeBtn.classList.add('hidden');
+      const shortLabels = {
+        QUARRY: 'BRUCH',
+        MINE: 'MINE',
+        MASON: 'METZ',
+        CRUSHER: 'ZERK',
+        REFINER: 'VERED',
+        CRATE: 'KISTE',
+        CONVEYOR: upgTarget && (upgTarget.subKind === 'CONVEYOR_SORTER'
+          ? 'SORTIERER'
+          : (upgTarget.subKind === 'CONVEYOR_CROSS' ? 'KREUZUNG' : `KETTE (${upgTarget.chain ? upgTarget.chain.length : 1})`)),
+        HOIST: 'HEBEWERK'
+      };
+      const upgKey = upgTarget ? `${upgTarget.kind}_${shortLabels[upgTarget.kind] || 'OBJEKT'}` : '';
+      if (c.upgKey !== upgKey) {
+        c.upgKey = upgKey;
+        if (upgTarget) {
+          upgradeBtn.classList.remove('hidden');
+          upgradeBtn.innerHTML = `UPGRADEN<br><small>${shortLabels[upgTarget.kind] || 'OBJEKT'}</small>`;
+        } else {
+          upgradeBtn.classList.add('hidden');
+        }
       }
     }
 
-    // Verkaufen-Button unten rechts aktualisieren, sobald auf ein Gebaeude/Element geschaut wird
+    // Verkaufen-Button unten rechts nur bei Aenderung aktualisieren
     const sellBtn = document.getElementById('sellBtn');
     if (sellBtn) {
       const sellTarget = Game.World.getLookedAtSellable();
-      if (sellTarget) {
-        sellBtn.classList.remove('hidden');
-        sellBtn.innerHTML = `VERKAUFEN<br><small>+${sellTarget.refund} EUR</small>`;
-      } else {
-        sellBtn.classList.add('hidden');
+      const sellKey = sellTarget ? `${sellTarget.kind}_${sellTarget.refund}` : '';
+      if (c.sellKey !== sellKey) {
+        c.sellKey = sellKey;
+        if (sellTarget) {
+          sellBtn.classList.remove('hidden');
+          sellBtn.innerHTML = `VERKAUFEN<br><small>+${sellTarget.refund} EUR</small>`;
+        } else {
+          sellBtn.classList.add('hidden');
+        }
       }
     }
 

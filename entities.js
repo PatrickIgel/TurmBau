@@ -456,9 +456,40 @@ Game.Entities = {
       }
     }
 
-    // 2. Items transportieren und an Ausgaengen abgeben (mehrere Durchlaeufe von vorne nach hinten fuer nahtlose Uebergabe ohne 1-Frame-Luecke)
-    for (const cv of s.conveyors) {
-      cv.movedThisTick = false;
+    // 2. Items transportieren und an Ausgaengen abgeben (in Transportrichtung von vorne nach hinten -> O(N) statt O(N^2))
+    const convCount = s.conveyors.length;
+    if (convCount === 0) return;
+
+    if (!this._sortedConveyors || this._sortedConvLen !== convCount || this._sortedConvTick !== (s._convRev || 0)) {
+      const visited = new Set();
+      const order = [];
+      const visit = (cv) => {
+        if (!cv || visited.has(cv)) return;
+        visited.add(cv);
+        const isJ = cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER';
+        if (!isJ) {
+          const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
+          const next = Game.World.getConveyorAtCell(cv.r + dr, cv.c + dc);
+          if (next) visit(next);
+        } else if (cv.ports) {
+          for (const d of allDirs) {
+            if (cv.ports[d] === 'OUT') {
+              const [dr, dc] = dirDeltas[d];
+              const next = Game.World.getConveyorAtCell(cv.r + dr, cv.c + dc);
+              if (next) visit(next);
+            }
+          }
+        }
+        order.push(cv);
+      };
+      for (let i = 0; i < convCount; i++) visit(s.conveyors[i]);
+      this._sortedConveyors = order;
+      this._sortedConvLen = convCount;
+      this._sortedConvTick = s._convRev || 0;
+    }
+
+    for (let i = 0; i < convCount; i++) {
+      s.conveyors[i].movedThisTick = false;
     }
 
     const advanceConveyor = (cv) => {
@@ -517,16 +548,22 @@ Game.Entities = {
       return false;
     };
 
-    // Wiederholen, solange ein Band erfolgreich an ein zuvor blockiertes vorderes Band uebergeben konnte
-    let deliveredAny = true;
-    let safetyPasses = 0;
-    const maxPasses = s.conveyors.length + 1;
-    while (deliveredAny && safetyPasses < maxPasses) {
-      deliveredAny = false;
-      safetyPasses++;
-      for (const cv of s.conveyors) {
-        if (advanceConveyor(cv)) {
-          deliveredAny = true;
+    // Ein linearer Durchlauf vom Zielband rueckwaerts genuegt fuer nahtlose Kettenuebergabe; maximal 1 Zusatzlauf bei geschlossenen Ringen
+    const orderedConvs = this._sortedConveyors;
+    let needsRingPass = false;
+    for (let i = 0; i < orderedConvs.length; i++) {
+      const cv = orderedConvs[i];
+      if (cv.item && !cv.movedThisTick) {
+        advanceConveyor(cv);
+        if (cv.item && cv.progress >= 1) needsRingPass = true;
+      }
+    }
+    if (needsRingPass) {
+      for (let i = 0; i < orderedConvs.length; i++) {
+        const cv = orderedConvs[i];
+        if (cv.item && cv.progress >= 1) {
+          cv.movedThisTick = false;
+          advanceConveyor(cv);
         }
       }
     }

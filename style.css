@@ -1166,8 +1166,7 @@ canvas {
 .start-menu-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 22, 26, 0.78);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 22, 26, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;

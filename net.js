@@ -21,6 +21,13 @@ Game.Net = {
   lastInputSeq: -1,
   remoteKeys: {},
   netTarget: null,
+  gridRev: 0,
+  layoutRev: 0,
+  lastSentGridRev: -1,
+  lastSentLayoutRev: -1,
+  lastClientGridRev: -1,
+  lastClientLayoutRev: -1,
+  lastLayoutSig: '',
 
   async getPeerConfig() {
     if (!this.cachedIceServers) {
@@ -128,7 +135,7 @@ Game.Net = {
         if (Game.StartMenu) Game.StartMenu.close();
         Game.HUD.renderUpgrades();
         Game.HUD.renderHotbar();
-        this.sendGameState();
+        this.sendGameState(true);
         if (this.hostSendTimer) clearInterval(this.hostSendTimer);
         this.hostSendTimer = setInterval(() => this.sendGameState(), 45);
       };
@@ -398,7 +405,7 @@ Game.Net = {
         Game.Storage.clear();
         break;
     }
-    this.sendGameState();
+    this.sendGameState(true);
   },
 
   resolveTarget(kind, id, key, r, c) {
@@ -432,12 +439,36 @@ Game.Net = {
     return null;
   },
 
-  sendGameState() {
+  computeLayoutSignature(s) {
+    return `${s.masonStations.length}|${s.crusherStations.length}|${s.refinerStations.length}|${s.crates.length}|${s.conveyors.length}|${s.buildDir}|${s.tower.scaffoldLevel}|${s.tower.hoistStage}`;
+  },
+
+  sendGameState(forceFull = false) {
     const s = Game.State.data;
     if (!s || s.netMode !== 'host' || !this.conn || !this.conn.open) return;
     this.stateSeq++;
+
+    const sig = this.computeLayoutSignature(s);
+    if (sig !== this.lastLayoutSig) {
+      this.lastLayoutSig = sig;
+      this.layoutRev++;
+      s._convRev = (s._convRev || 0) + 1;
+    }
+    const gridSum = s.grid ? s.grid.reduce((acc, row) => acc + row.reduce((a, v) => a + v, 0), 0) : 0;
+    if (this._lastGridSum !== gridSum) {
+      this._lastGridSum = gridSum;
+      this.gridRev++;
+    }
+
+    const sendGrid = forceFull || this.lastSentGridRev !== this.gridRev;
+    const sendLayout = forceFull || this.lastSentLayoutRev !== this.layoutRev;
+    if (sendGrid) this.lastSentGridRev = this.gridRev;
+    if (sendLayout) this.lastSentLayoutRev = this.layoutRev;
+
     try {
       const syncState = {
+        gridRev: this.gridRev,
+        layoutRev: this.layoutRev,
         money: s.money,
         floor: s.floor,
         placedInFloor: s.placedInFloor,
@@ -449,18 +480,23 @@ Game.Net = {
         crusherStations: s.crusherStations,
         refinerStations: s.refinerStations,
         crates: s.crates,
-        conveyors: s.conveyors,
+        conveyors: s.conveyors.map(cv => ({
+          id: cv.id, kind: cv.kind, c: cv.c, r: cv.r, dir: cv.dir,
+          ports: cv.ports, filters: cv.filters, item: cv.item,
+          progress: cv.progress, speedLvl: cv.speedLvl, fromDir: cv.fromDir, toDir: cv.toDir
+        })),
         buildDir: s.buildDir,
         buildShopCosts: s.buildShopCosts,
         inventory: s.inventory,
         tower: s.tower,
-        grid: s.grid,
         player: s.player,
         player2: s.player2,
         helperHireCost: s.helperHireCost,
         workers: s.workers,
         upgrades: s.upgrades
       };
+      if (sendGrid) syncState.grid = s.grid;
+
       this.conn.send({
         type: 'state',
         seq: this.stateSeq,
@@ -474,9 +510,7 @@ Game.Net = {
     const s = Game.State.data;
     const prevFloor = s.floor;
     const prevPlaced = s.placedInFloor;
-    const prevGridStr = JSON.stringify(s.grid);
 
-    // Zielwerte fuer sanfte Interpolation der beiden Igel merken
     this.netTarget = {
       p1x: remote.player.wx,
       p1y: remote.player.wy,
@@ -489,10 +523,15 @@ Game.Net = {
     const curP2x = s.player2.wx;
     const curP2y = s.player2.wy;
 
+    const layoutChanged = remote.layoutRev !== undefined && remote.layoutRev !== this.lastClientLayoutRev;
+    const gridChanged = remote.grid && remote.gridRev !== this.lastClientGridRev;
+
+    if (layoutChanged) this.lastClientLayoutRev = remote.layoutRev;
+    if (gridChanged) this.lastClientGridRev = remote.gridRev;
+
     Object.assign(s, remote);
     s.netMode = 'client';
 
-    // Bei grossem Sprung direkt setzen, sonst weich interpolieren
     if (Math.hypot(remote.player.wx - curP1x, remote.player.wy - curP1y) < 120) {
       s.player.wx = curP1x;
       s.player.wy = curP1y;
@@ -502,10 +541,11 @@ Game.Net = {
       s.player2.wy = curP2y;
     }
 
-    if (Game.World && typeof Game.World.invalidateLookupCache === 'function') {
+    // Lookup-Cache und Terrain-Canvas nur noch bei echten Aenderungen invalidieren (kein JSON.stringify mehr!)
+    if (layoutChanged && Game.World && typeof Game.World.invalidateLookupCache === 'function') {
       Game.World.invalidateLookupCache();
     }
-    if (JSON.stringify(s.grid) !== prevGridStr && Game.TerrainRenderer) {
+    if (gridChanged && Game.TerrainRenderer) {
       Game.TerrainRenderer._cacheDirty = true;
     }
     if (s.floor !== prevFloor || s.placedInFloor !== prevPlaced) {

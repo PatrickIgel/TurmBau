@@ -120,19 +120,14 @@ Game.EntityRenderer = {
     };
   },
 
-  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, isPlayer, lowDetail = false, colorKey = 'brown') {
-    const { toScreen, drawBox } = Game.Projection;
-    const s = toScreen(wx, wy, wz);
-    const faceDir = dir < 0 ? -1 : 1;
+  _spriteCache: {},
 
-    // Dezente Laufbewegung anhand der Weltposition
-    const walkPhase = wx * 0.18 + wy * 0.18;
-    const step = Math.sin(walkPhase) * 2.0;
-    const bob = Math.abs(Math.cos(walkPhase)) * 0.9;
+  getHedgehogSprite(isPlayer, colorKey) {
+    const key = isPlayer ? ('p_' + (colorKey || 'brown')) : 'worker';
+    if (this._spriteCache[key]) return this._spriteCache[key];
 
-    // Farbpalette: Hauptcharakter im warmen Cartoon-Stil, Helfer klar unterscheidbar
     const pal = isPlayer
-      ? Game.EntityRenderer.getPlayerPalette(colorKey)
+      ? this.getPlayerPalette(colorKey)
       : {
           quillDark: '#263238',
           quillMain: '#37474f',
@@ -145,58 +140,94 @@ Game.EntityRenderer = {
           pinB: '#facc15'
         };
 
-    const outline = '#0d0f12';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = 48;
+    const h = 44;
+    const ox = 24;
+    const oy = 36;
 
-    ctx.save();
-    ctx.translate(s.x, s.y);
+    const c = document.createElement('canvas');
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.translate(ox, oy);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    // Weicher Bodenschatten exakt auf der Standflaeche
-    ctx.fillStyle = 'rgba(13, 15, 18, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(0, 3.5, 15, 5.5, 0, 0, Math.PI * 2);
+    const outline = '#0d0f12';
+
+    const drawOuterSpikes = () => {
+      ctx.beginPath();
+      ctx.moveTo(-11.5, -3.2);
+      ctx.lineTo(-15.5, -5.5);
+      ctx.lineTo(-12.2, -8.2);
+      ctx.lineTo(-16.5, -11.2);
+      ctx.lineTo(-12.4, -13.6);
+      ctx.lineTo(-15.6, -17.4);
+      ctx.lineTo(-11.0, -18.4);
+      ctx.lineTo(-12.4, -22.8);
+      ctx.lineTo(-7.6, -21.8);
+      ctx.lineTo(-7.0, -26.2);
+      ctx.lineTo(-2.6, -23.6);
+      ctx.lineTo(-0.2, -26.8);
+      ctx.lineTo(2.8, -23.2);
+      ctx.lineTo(6.2, -24.4);
+      ctx.lineTo(6.8, -20.2);
+      ctx.quadraticCurveTo(10.5, -18.5, 12.2, -13.5);
+      ctx.quadraticCurveTo(15.2, -11.8, 16.4, -9.8);
+      ctx.quadraticCurveTo(15.6, -5.2, 10.5, -3.6);
+      ctx.quadraticCurveTo(2.0, -2.6, -11.5, -3.2);
+      ctx.closePath();
+    };
+
+    ctx.fillStyle = pal.quillMain;
+    drawOuterSpikes();
     ctx.fill();
 
-    // Leichte Skalierung fuer gestochen scharfe Details bei kompakten Proportionen
-    ctx.scale(faceDir * 1.12, 1.12);
-    ctx.translate(0, -bob);
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = pal.quillDark;
+    ctx.fillRect(-18, -11, 26, 10);
 
-    if (lowDetail) {
-      // Vereinfachtes LOD-Modell beim Rauszoomen (spart Clip-Pfade & Feindetails)
-      ctx.lineWidth = 1.6;
+    ctx.fillStyle = pal.quillTip;
+    ctx.beginPath();
+    ctx.moveTo(-16.5, -5.5);
+    ctx.lineTo(-13.5, -6.5);
+    ctx.lineTo(-17.2, -11.2);
+    ctx.lineTo(-13.6, -12.2);
+    ctx.lineTo(-16.4, -17.6);
+    ctx.lineTo(-12.2, -17.2);
+    ctx.lineTo(-13.0, -23.2);
+    ctx.lineTo(-8.8, -21.0);
+    ctx.lineTo(-7.4, -26.8);
+    ctx.lineTo(-3.8, -23.0);
+    ctx.lineTo(-0.2, -27.2);
+    ctx.lineTo(2.2, -22.6);
+    ctx.lineTo(6.6, -24.8);
+    } else {
+      // 1. Kleine, animierte Pfoetchen unter dem Bauch
+      ctx.lineWidth = 1.7;
       ctx.strokeStyle = outline;
 
-      // Pfoetchen
-      ctx.fillStyle = pal.faceMain;
-      ctx.fillRect(-6.0 - step, -3.2, 4.2, 4.0);
-      ctx.fillRect(2.0 + step, -3.2, 4.2, 4.0);
-
-      // Vereinfachte Stachelkuppel
-      ctx.fillStyle = pal.quillMain;
+      ctx.fillStyle = pal.faceShade;
       ctx.beginPath();
-      ctx.arc(-2.0, -13.0, 12.2, Math.PI * 0.85, Math.PI * 2.15);
-      ctx.lineTo(10.5, -3.5);
-      ctx.lineTo(-11.5, -3.5);
-      ctx.closePath();
+      ctx.roundRect(-6.5 - step, -3.2, 4.6, 4.6, 2.0);
       ctx.fill();
       ctx.stroke();
 
-      // Gesicht & Stupsschnauze
       ctx.fillStyle = pal.faceMain;
       ctx.beginPath();
-      ctx.ellipse(6.5, -10.5, 9.2, 6.8, 0, 0, Math.PI * 2);
+      ctx.roundRect(2.0 + step, -3.2, 4.6, 4.6, 2.0);
       ctx.fill();
       ctx.stroke();
 
-      // Auge & Stupsnase
-      ctx.fillStyle = outline;
-      ctx.beginPath();
-      ctx.arc(8.5, -12.0, 1.8, 0, Math.PI * 2);
-      ctx.arc(15.6, -9.8, 1.9, 0, Math.PI * 2);
-      ctx.fill();
+      // 2. Gecachter Vektor-Sprite des Igel-Koerpers (spart Clip-Pfade & Polygone pro Frame)
+      const sprite = Game.EntityRenderer.getHedgehogSprite(isPlayer, colorKey);
+      ctx.drawImage(sprite.canvas, -sprite.ox, -sprite.oy, sprite.w, sprite.h);
 
       ctx.restore();
+    }restore();
     } else {
       // 1. Kleine, niedliche Pfoetchen unter dem Bauch
       ctx.lineWidth = 1.7;
