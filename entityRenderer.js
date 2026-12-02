@@ -12,7 +12,115 @@ Game.EntityRenderer = {
     return 0;
   },
 
-  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, isPlayer, lowDetail = false) {
+  HEDGEHOG_COLORS: {
+    brown: {
+      label: 'Klassisch Braun',
+      swatch: '#6e5e54',
+      quillDark: '#2f2926',
+      quillMain: '#473e39',
+      quillMid: '#6e5e54',
+      quillTip: '#d9c2a9',
+      pinA: '#e5534b',
+      pinB: '#20b8f9'
+    },
+    blue: {
+      label: 'Blau',
+      swatch: '#1e88e5',
+      quillDark: '#0d2b4e',
+      quillMain: '#154c8a',
+      quillMid: '#1e88e5',
+      quillTip: '#90caf9',
+      pinA: '#ffd54f',
+      pinB: '#ffffff'
+    },
+    red: {
+      label: 'Rot',
+      swatch: '#e53935',
+      quillDark: '#4a1010',
+      quillMain: '#8e1c1c',
+      quillMid: '#d32f2f',
+      quillTip: '#ffab91',
+      pinA: '#ffd54f',
+      pinB: '#ffffff'
+    },
+    green: {
+      label: 'Grün',
+      swatch: '#43a047',
+      quillDark: '#123819',
+      quillMain: '#1f5e2a',
+      quillMid: '#388e3c',
+      quillTip: '#a5d6a7',
+      pinA: '#ffca28',
+      pinB: '#ffffff'
+    },
+    gold: {
+      label: 'Gold',
+      swatch: '#ffb300',
+      quillDark: '#593b00',
+      quillMain: '#9e6b00',
+      quillMid: '#e09f00',
+      quillTip: '#fff176',
+      pinA: '#e53935',
+      pinB: '#ffffff'
+    },
+    violet: {
+      label: 'Violett',
+      swatch: '#8e24aa',
+      quillDark: '#2c0d3d',
+      quillMain: '#521970',
+      quillMid: '#8e24aa',
+      quillTip: '#e1bee7',
+      pinA: '#ffd54f',
+      pinB: '#4dd0e1'
+    },
+    orange: {
+      label: 'Orange',
+      swatch: '#fb8c00',
+      quillDark: '#4d2200',
+      quillMain: '#994600',
+      quillMid: '#ef6c00',
+      quillTip: '#ffcc80',
+      pinA: '#29b6f6',
+      pinB: '#ffffff'
+    },
+    white: {
+      label: 'Weiß',
+      swatch: '#eceff1',
+      quillDark: '#78909c',
+      quillMain: '#b0bec5',
+      quillMid: '#dfe6e9',
+      quillTip: '#ffffff',
+      pinA: '#e53935',
+      pinB: '#1e88e5'
+    },
+    black: {
+      label: 'Schwarz',
+      swatch: '#212529',
+      quillDark: '#0b0d0f',
+      quillMain: '#181b20',
+      quillMid: '#2d323b',
+      quillTip: '#788292',
+      pinA: '#ffd54f',
+      pinB: '#e53935'
+    }
+  },
+
+  getPlayerPalette(colorKey) {
+    const c = this.HEDGEHOG_COLORS[colorKey] || this.HEDGEHOG_COLORS.brown;
+    return {
+      quillDark: c.quillDark,
+      quillMain: c.quillMain,
+      quillMid: c.quillMid,
+      quillTip: c.quillTip,
+      faceMain: '#f7e1c6',
+      faceShade: '#e3c39d',
+      earInner: '#dca88e',
+      pinA: c.pinA,
+      pinB: c.pinB
+    };
+  },
+
+  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, isPlayer, lowDetail = false, colorKey = 'brown') {
     const { toScreen, drawBox } = Game.Projection;
     const s = toScreen(wx, wy, wz);
     const faceDir = dir < 0 ? -1 : 1;
@@ -24,17 +132,7 @@ Game.EntityRenderer = {
 
     // Farbpalette: Hauptcharakter im warmen Cartoon-Stil, Helfer klar unterscheidbar
     const pal = isPlayer
-      ? {
-          quillDark: '#2f2926',
-          quillMain: '#473e39',
-          quillMid: '#6e5e54',
-          quillTip: '#d9c2a9',
-          faceMain: '#f7e1c6',
-          faceShade: '#e3c39d',
-          earInner: '#dca88e',
-          pinA: '#e5534b',
-          pinB: '#20b8f9'
-        }
+      ? Game.EntityRenderer.getPlayerPalette(colorKey)
       : {
           quillDark: '#263238',
           quillMain: '#37474f',
@@ -343,7 +441,7 @@ Game.EntityRenderer = {
     for (let i = 0; i < visibleActors.length; i++) {
       const a = visibleActors[i];
       const wz = ER.getActorZ(a.wx, a.wy);
-      ER.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], !!a.isPlayer, lowDetail);
+      ER.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], !!a.isPlayer, lowDetail, a.color || 'brown');
     }
 
     for (let i = 0; i < s.particles.length; i++) {

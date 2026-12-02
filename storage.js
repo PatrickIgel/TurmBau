@@ -180,6 +180,7 @@ Game.Storage = {
         if (typeof saved.player.wx === 'number') s.player.wx = saved.player.wx;
         if (typeof saved.player.wy === 'number') s.player.wy = saved.player.wy;
         if (typeof saved.player.dir === 'number') s.player.dir = saved.player.dir;
+        if (typeof saved.player.color === 'string') s.player.color = saved.player.color;
         s.player.carryItems = Array.isArray(saved.player.carryItems) ? saved.player.carryItems : [];
         s.player.placeProgress = 0;
         s.player.placeTargetIdx = -1;

@@ -113,9 +113,11 @@ Game.State = {
         hoistAnim: 0
       },
       grid: this.createInitialGrid(),
-      player: { wx: 165, wy: 285, dir: 1, carryItems: [], placeProgress: 0, placeTargetIdx: -1 },
+      player: { wx: 165, wy: 285, dir: 1, color: 'brown', carryItems: [], placeProgress: 0, placeTargetIdx: -1 },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
       nextHelperId: 1,
+      netMode: 'local',
+      roomCode: '',
       workers: [],
       popups: [],
       particles: [],

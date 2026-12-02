@@ -7,6 +7,56 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+
+  <!-- Startmenü & Multiplayer-Lobby Overlay -->
+  <div class="start-menu-overlay" id="startMenuOverlay">
+    <div class="start-menu-card">
+      <div class="start-menu-header">
+        <div class="start-menu-badge">BAU- &amp; LOGISTIK-ABENTEUER</div>
+        <h1 class="start-menu-title">HEDGEHOG TOWER BUILDER</h1>
+      </div>
+
+      <!-- Farbauswahl für den eigenen Igel -->
+      <div class="start-section">
+        <div class="start-section-label">IGEL-FELLFARBE WÄHLEN: <strong id="selectedColorName">Klassisch Braun</strong></div>
+        <div class="color-swatch-grid" id="hedgehogColorGrid"></div>
+      </div>
+
+      <!-- Hauptauswahl (Einzelspieler / Multiplayer Host / Multiplayer Beitreten) -->
+      <div class="start-panel" id="startMainPanel">
+        <button class="menu-primary-btn single" id="btnStartSingle">EINZELSPIELER STARTEN</button>
+        <div class="start-mp-divider"><span>MEHRSPIELER (KOOP)</span></div>
+        <div class="start-mp-row">
+          <button class="menu-secondary-btn host" id="btnOpenHost">SPIEL ERSTELLEN</button>
+          <button class="menu-secondary-btn join" id="btnOpenJoin">SPIEL BEITRETEN</button>
+        </div>
+      </div>
+
+      <!-- Host-Lobby (vorbereitet für PeerJS) -->
+      <div class="start-panel hidden" id="startHostPanel">
+        <div class="lobby-box">
+          <div class="lobby-label">DEIN RAUM-CODE</div>
+          <div class="lobby-code" id="startRoomCode">----</div>
+          <div class="lobby-status" id="startHostStatus">Multiplayer-Lobby vorbereitet – warte auf Verbindung...</div>
+        </div>
+        <button class="menu-secondary-btn cancel" id="btnCancelStartHost">ZURÜCK</button>
+      </div>
+
+      <!-- Client-Beitritt (vorbereitet für PeerJS) -->
+      <div class="start-panel hidden" id="startJoinPanel">
+        <div class="lobby-box">
+          <div class="lobby-label">4-STELLIGEN RAUM-CODE EINGEBEN</div>
+          <input type="text" id="startCodeInput" class="lobby-code-input" maxlength="4" inputmode="numeric" placeholder="0000" autocomplete="off">
+          <div class="lobby-status" id="startJoinStatus">Bereit zum Beitreten.</div>
+        </div>
+        <div class="start-mp-row">
+          <button class="menu-secondary-btn cancel" id="btnCancelStartJoin">ZURÜCK</button>
+          <button class="menu-primary-btn join" id="btnConfirmStartJoin">VERBINDEN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="ui">
     <!-- Oben Links: Zahnrad-Einstellungen | Oben Mitte: Nur Shop-Buttons -->
     <div class="hud-top">
@@ -68,6 +118,7 @@
         <div class="modal-body settings-body">
           <button class="settings-action-btn" id="soundBtn">TON: AN</button>
           <button class="settings-action-btn save" id="saveBtn">SPEICHERN</button>
+          <button class="settings-action-btn" id="openStartMenuBtn">STARTMENÜ / FARBE</button>
           <button class="settings-action-btn danger" id="resetBtn">NEUSTART</button>
         </div>
       </div>
@@ -170,7 +221,8 @@
         'entityRenderer.js',
         'input.js',
         'hud.js',
-        'main.js'
+        'main.js',
+        'startMenu.js'
       ];
 
       for (const src of scripts) {
