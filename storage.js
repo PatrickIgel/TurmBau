@@ -140,6 +140,16 @@ Game.Storage = {
       if (saved.buildShopCosts) Object.assign(s.buildShopCosts, saved.buildShopCosts);
       if (saved.inventory) Object.assign(s.inventory, saved.inventory);
       if (saved.inventoryCosts) Object.assign(s.inventoryCosts, saved.inventoryCosts);
+      // Förderband-Preis anhand der 10er-Staffelung (8 -> 16 -> 32 ...) synchronisieren
+      const convDef = Game.Config.BUILD_ITEMS && Game.Config.BUILD_ITEMS.CONVEYOR;
+      if (convDef && convDef.stepSize > 1) {
+        const placedConvs = Array.isArray(s.conveyors)
+          ? s.conveyors.filter(cv => (cv.kind || 'CONVEYOR') === 'CONVEYOR').length
+          : 0;
+        const totalConvs = placedConvs + (s.inventory.CONVEYOR || 0);
+        const convTier = Math.floor(totalConvs / convDef.stepSize);
+        s.buildShopCosts.CONVEYOR = Math.round(convDef.baseCost * Math.pow(convDef.mult || 2, convTier));
+      }
       if (Array.isArray(saved.hotbarSlots) && saved.hotbarSlots.length === 3) {
         s.hotbarSlots = saved.hotbarSlots.map(k => (k && (s.inventory[k] || 0) > 0) ? k : null);
       } else {

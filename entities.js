@@ -276,8 +276,11 @@ Game.Entities = {
         targetConv.fromDir = entrySide;
         targetConv.toDir = null;
       }
+      // Ueberhang-Fortschritt (cv.progress - 1) mitnehmen, damit kein Mikroruckler beim Bandwechsel entsteht
+      const overflow = Math.max(0, Math.min(0.95, (cv.progress || 1) - 1));
       targetConv.item = item;
-      targetConv.progress = 0;
+      targetConv.progress = overflow;
+      targetConv.movedThisTick = true;
       cv.item = null;
       cv.progress = 0;
       return true;
@@ -428,26 +431,33 @@ Game.Entities = {
       }
     }
 
-    // 2. Items transportieren und an Ausgaengen abgeben
+    // 2. Items transportieren und an Ausgaengen abgeben (mehrere Durchlaeufe von vorne nach hinten fuer nahtlose Uebergabe ohne 1-Frame-Luecke)
     for (const cv of s.conveyors) {
-      if (!cv.item) continue;
+      cv.movedThisTick = false;
+    }
+
+    const advanceConveyor = (cv) => {
+      if (!cv.item || cv.movedThisTick) return false;
       const isJunction = cv.kind === 'CONVEYOR_CROSS' || cv.kind === 'CONVEYOR_SORTER';
       // Foerderband-Geschwindigkeit skaliert ueber 3 Upgrade-Stufen (Zeit reduziert, entfaellt aber nie)
       const spdFactor = Game.Economy.getSpeedFactor(cv.speedLvl || 0);
       cv.progress += dt * baseSpeed * spdFactor;
+      cv.movedThisTick = true;
 
       if (!isJunction) {
         if (cv.progress >= 1) {
-          cv.progress = 1;
           const [dr, dc] = dirDeltas[cv.dir] || [0, 1];
-          this.tryDeliverConveyorItem(cv, cv.r + dr, cv.c + dc, cv.dir);
+          if (this.tryDeliverConveyorItem(cv, cv.r + dr, cv.c + dc, cv.dir)) {
+            return true;
+          }
+          cv.progress = 1;
         }
       } else {
         const ports = cv.ports || {};
         const outDirs = allDirs.filter(d => ports[d] === 'OUT' && this.matchesSorterPort(cv, d, cv.item));
         if (outDirs.length === 0) {
           if (cv.progress > 0.5) cv.progress = 0.5;
-          continue;
+          return false;
         }
 
         // Prioritaet fuer explizite ALLOW-Filter beim Sortierer, sonst Round-Robin
@@ -466,7 +476,6 @@ Game.Entities = {
         cv.toDir = ordered[0];
 
         if (cv.progress >= 1) {
-          cv.progress = 1;
           for (const outD of ordered) {
             const [dr, dc] = dirDeltas[outD];
             if (this.tryDeliverConveyorItem(cv, cv.r + dr, cv.c + dc, outD)) {
@@ -474,9 +483,25 @@ Game.Entities = {
               cv.outIdx = ((chosenPos !== -1 ? chosenPos : startOut) + 1) % outDirs.length;
               cv.fromDir = null;
               cv.toDir = null;
-              break;
+              return true;
             }
           }
+          cv.progress = 1;
+        }
+      }
+      return false;
+    };
+
+    // Wiederholen, solange ein Band erfolgreich an ein zuvor blockiertes vorderes Band uebergeben konnte
+    let deliveredAny = true;
+    let safetyPasses = 0;
+    const maxPasses = s.conveyors.length + 1;
+    while (deliveredAny && safetyPasses < maxPasses) {
+      deliveredAny = false;
+      safetyPasses++;
+      for (const cv of s.conveyors) {
+        if (advanceConveyor(cv)) {
+          deliveredAny = true;
         }
       }
     }

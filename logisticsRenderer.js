@@ -86,10 +86,10 @@ Object.assign(Game.WorldRenderer, {
         const center = toScreen(wx + TILE / 2, wy + TILE / 2, 4);
         WR.drawDirectionArrow(ctx, center.x, center.y, cv.dir, tier.arrow);
 
-        // 5. Transportiertes Item (z = 4, exakte Position beibehalten)
+        // 5. Transportiertes Item (z = 4, nahtloser Uebergang ueber gesamte Feldbreite)
         if (cv.item) {
           const [dx, dy] = dirDeltas[cv.dir] || [1, 0];
-          const offset = (cv.progress - 0.5) * (TILE * 0.7);
+          const offset = (cv.progress - 0.5) * TILE;
           const ix = wx + TILE / 2 + dx * offset - 6;
           const iy = wy + TILE / 2 + dy * offset - 6;
           const vis = WR.getItemVisuals(cv.item);
@@ -164,12 +164,12 @@ Object.assign(Game.WorldRenderer, {
           let iy = wy + TILE / 2 - 6;
           if (cv.progress < 0.5 && cv.fromDir && dirDeltas[cv.fromDir]) {
             const [fdx, fdy] = dirDeltas[cv.fromDir];
-            const frac = (0.5 - cv.progress) * 2 * (TILE * 0.36);
+            const frac = (0.5 - cv.progress) * TILE;
             ix += fdx * frac;
             iy += fdy * frac;
           } else if (cv.progress >= 0.5 && cv.toDir && dirDeltas[cv.toDir]) {
             const [tdx, tdy] = dirDeltas[cv.toDir];
-            const frac = (cv.progress - 0.5) * 2 * (TILE * 0.36);
+            const frac = (cv.progress - 0.5) * TILE;
             ix += tdx * frac;
             iy += tdy * frac;
           }

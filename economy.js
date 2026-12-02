@@ -365,7 +365,15 @@ Game.Economy = {
     if (!Array.isArray(s.inventoryCosts[itemKey])) s.inventoryCosts[itemKey] = [];
     s.inventoryCosts[itemKey].push(cost);
 
-    if (def.mult > 1) {
+    if (def.stepSize && def.stepSize > 1) {
+      const placedCount = Array.isArray(s.conveyors)
+        ? s.conveyors.filter(cv => (cv.kind || 'CONVEYOR') === itemKey).length
+        : 0;
+      const invCount = s.inventory[itemKey] || 0;
+      const totalOwned = placedCount + invCount;
+      const tier = Math.floor(totalOwned / def.stepSize);
+      s.buildShopCosts[itemKey] = Math.round(def.baseCost * Math.pow(def.mult || 2, tier));
+    } else if (def.mult > 1) {
       s.buildShopCosts[itemKey] = Math.round(cost * def.mult);
     }
 

@@ -222,9 +222,10 @@ Game.Config = {
       id: 'CONVEYOR',
       name: 'Förderband (1×1)',
       shortName: 'BAND',
-      desc: 'Transportiert Materialien zwischen Kisten, Stationen und Baugruppe (Taste R zum Drehen).',
+      desc: 'Transportiert Materialien zwischen Kisten, Stationen und Baugruppe (Taste R zum Drehen). Preis verdoppelt sich alle 10 Bänder (8 → 16 → 32 ...).',
       baseCost: 8,
-      mult: 1.1,
+      mult: 2.0,
+      stepSize: 10,
       comingSoon: false
     },
     CONVEYOR_CROSS: {
