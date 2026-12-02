@@ -19,7 +19,11 @@ Game.Input = {
         }
       }
       if (e.key === 'r' || e.key === 'R') {
-        Game.World.rotateBuildDir();
+        if (Game.State.data.netMode === 'client') {
+          Game.Net.sendAction({ type: 'rotateBuildDir' });
+        } else {
+          Game.World.rotateBuildDir();
+        }
       }
       if (e.key === '+' || e.key === '=') {
         Game.Projection.setZoom(Game.Projection.zoom * 1.15, null, null, canvas);
@@ -31,7 +35,11 @@ Game.Input = {
         Game.Projection.resetView();
       }
       if (e.key >= '1' && e.key <= String(Game.Config.HOTBAR_SLOTS)) {
-        Game.HUD.selectHotbarSlot(Number(e.key) - 1);
+        const slot = Number(e.key) - 1;
+        Game.HUD.selectHotbarSlot(slot);
+        if (Game.State.data.netMode === 'client') {
+          Game.Net.sendAction({ type: 'selectHotbarSlot', slot });
+        }
       }
       if (e.key === 'Escape') {
         Game.HUD.closeAllModals();
@@ -63,7 +71,12 @@ Game.Input = {
 
     document.getElementById('sellBtn').addEventListener('pointerdown', e => {
       e.preventDefault();
-      Game.World.sellLookedAtStructure();
+      if (Game.State.data.netMode === 'client') {
+        const target = Game.World.getLookedAtSellable();
+        if (target) Game.Net.sendAction({ type: 'sellTarget', kind: target.kind, id: target.ref && target.ref.id, r: target.r, c: target.c });
+      } else {
+        Game.World.sellLookedAtStructure();
+      }
     });
 
     document.getElementById('placeBtn').addEventListener('pointerdown', e => {
@@ -111,7 +124,11 @@ Game.Input = {
     };
 
     document.getElementById('resetBtn').onclick = () => {
-      Game.Storage.clear();
+      if (Game.State.data.netMode === 'client') {
+        Game.Net.sendAction({ type: 'resetGame' });
+      } else {
+        Game.Storage.clear();
+      }
       Game.HUD.closeSettingsModal();
     };
 
@@ -196,6 +213,11 @@ Game.Input = {
 
   handlePointer(canvas, e, isClick) {
     const wPos = Game.Projection.clientToWorld(e.clientX, e.clientY, canvas);
-    Game.World.interactAt(wPos.wx, wPos.wy, isClick);
+    if (Game.State.data.netMode === 'client') {
+      Game.World.interactAt(wPos.wx, wPos.wy, false);
+      Game.Net.sendAction({ type: 'interactAt', wx: wPos.wx, wy: wPos.wy, isClick });
+    } else {
+      Game.World.interactAt(wPos.wx, wPos.wy, isClick);
+    }
   }
 };

@@ -40,8 +40,14 @@ Game.StartMenu = {
   setPlayerColor(colorKey) {
     const colors = (Game.EntityRenderer && Game.EntityRenderer.HEDGEHOG_COLORS) || {};
     if (!colors[colorKey]) return;
-    if (Game.State && Game.State.data && Game.State.data.player) {
-      Game.State.data.player.color = colorKey;
+    const s = Game.State && Game.State.data;
+    if (s) {
+      if (s.netMode === 'client' && s.player2) {
+        s.player2.color = colorKey;
+        if (Game.Net) Game.Net.sendAction({ type: 'setColor', color: colorKey });
+      } else if (s.player) {
+        s.player.color = colorKey;
+      }
     }
     try {
       localStorage.setItem(this.COLOR_PREF_KEY, colorKey);
@@ -55,7 +61,9 @@ Game.StartMenu = {
   renderColorGrid() {
     if (!this.colorGrid) return;
     const colors = (Game.EntityRenderer && Game.EntityRenderer.HEDGEHOG_COLORS) || {};
-    const current = (Game.State && Game.State.data && Game.State.data.player && Game.State.data.player.color) || 'brown';
+    const s = Game.State && Game.State.data;
+    const actor = (s && s.netMode === 'client' && s.player2) ? s.player2 : (s && s.player);
+    const current = (actor && actor.color) || 'brown';
     if (this.colorNameTxt && colors[current]) {
       this.colorNameTxt.textContent = colors[current].label;
     }

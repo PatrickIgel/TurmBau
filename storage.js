@@ -6,6 +6,7 @@ Game.Storage = {
   save() {
     try {
       const s = Game.State.data;
+      if (s && s.netMode === 'client') return false;
       const payload = {
         version: s.version,
         money: s.money,

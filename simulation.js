@@ -13,6 +13,14 @@ Game.Simulation = {
     const s = Game.State.data;
     if (!s) return;
 
+    // Im Client-Modus berechnet der Host die Simulation; der Client interpoliert weich
+    if (s.netMode === 'client') {
+      if (Game.Net && typeof Game.Net.interpolateClient === 'function') {
+        Game.Net.interpolateClient(dt);
+      }
+      return;
+    }
+
     // 2D-Lookup-Map fuer diesen Simulationsschritt konsistent halten (O(1)-Zugriffe)
     if (Game.World && typeof Game.World.ensureLookupCache === 'function') {
       Game.World.ensureLookupCache();

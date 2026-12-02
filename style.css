@@ -1431,3 +1431,13 @@ canvas {
   color: #cfd8dc;
   line-height: 1.35;
 }
+
+/* Koop-Statusanzeige im HUD */
+.stat-row.mp-row.hidden {
+  display: none !important;
+}
+
+.stat-row.mp-row strong {
+  color: #4dd0e1;
+  font-size: 11px;
+}

@@ -1,20 +1,45 @@
 Game.Entities = {
-  placeClick() {
+  placeClick(actor = null) {
     const s = Game.State.data;
-    const p = s.player;
+    if (s.netMode === 'client' && !actor) {
+      if (Game.Net && typeof Game.Net.sendAction === 'function') {
+        Game.Net.sendAction({ type: 'placeClick' });
+      }
+      return true;
+    }
+    const p = actor || s.player;
+    const isP2 = (p === s.player2);
+    const activeSlot = isP2 ? (p.selectedHotbarSlot || 0) : s.selectedHotbarSlot;
+    const upgSet = isP2 ? (p.upgrades || s.upgrades) : s.upgrades;
 
     // 1. Wenn ein gekaufter Gegenstand (Platz 2-4) ausgewaehlt ist -> diesen platzieren
-    if (Game.World.getSelectedInventoryKey()) {
-      if (Game.World.placeSelectedInventoryItem()) {
-        return true;
+    if (!isP2) {
+      if (Game.World.getSelectedInventoryKey()) {
+        if (Game.World.placeSelectedInventoryItem()) {
+          return true;
+        }
+      }
+    } else if (activeSlot > 0) {
+      const p2Key = Array.isArray(p.hotbarSlots) ? p.hotbarSlots[activeSlot - 1] : null;
+      if (p2Key && (s.inventory[p2Key] || 0) > 0) {
+        const origSlot = s.selectedHotbarSlot;
+        const origSlots = s.hotbarSlots;
+        s.selectedHotbarSlot = activeSlot;
+        s.hotbarSlots = p.hotbarSlots;
+        const placed = Game.World.placeSelectedInventoryItemAtActor
+          ? Game.World.placeSelectedInventoryItemAtActor(p)
+          : Game.World.placeSelectedInventoryItem();
+        s.selectedHotbarSlot = origSlot;
+        s.hotbarSlots = origSlots;
+        if (placed) return true;
       }
     }
 
     // 2. Mit der Hand (Platz 1): Mit Lagerkiste interagieren (ablegen / herausnehmen) oder am Turm platzieren
-    if (s.selectedHotbarSlot === 0) {
+    if (activeSlot === 0) {
       const crate = Game.World.getNearbyCrate(p.wx, p.wy);
       if (crate) {
-        const maxCarry = (s.upgrades && s.upgrades.carry) ? s.upgrades.carry.lvl : 1;
+        const maxCarry = (upgSet && upgSet.carry) ? upgSet.carry.lvl : 1;
         if (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
           while (p.carryItems.length > 0 && crate.items.length < crate.capacity) {
             crate.items.push(p.carryItems.shift());
@@ -509,9 +534,21 @@ Game.Entities = {
 
   updatePlayer(dt, keys, baseSpd, maxCarry) {
     const s = Game.State.data;
-    const p = s.player;
+    this.updateActor(dt, s.player, keys, baseSpd, maxCarry, s.upgrades, s.selectedHotbarSlot, true);
+    if (s.player2 && s.player2.active && Game.Net) {
+      const p2 = s.player2;
+      const u2 = p2.upgrades || s.upgrades;
+      const spd2 = 165 + ((u2.speed ? u2.speed.lvl : 1) - 1) * 28;
+      const carry2 = u2.carry ? u2.carry.lvl : 1;
+      this.updateActor(dt, p2, Game.Net.remoteKeys || {}, spd2, carry2, u2, p2.selectedHotbarSlot || 0, false);
+    }
+  },
+
+  updateActor(dt, p, keys, baseSpd, maxCarry, upgSet, activeSlot, isLocalHost) {
+    const s = Game.State.data;
     const q = s.quarry;
     const t = s.tower;
+    const miningLvl = (upgSet && upgSet.mining) ? upgSet.mining.lvl : 1;
     let dx = 0;
     let dy = 0;
 
@@ -521,7 +558,7 @@ Game.Entities = {
     if (keys['ArrowDown'] || keys['s'] || keys['S']) dy += 1;
 
     if (dx !== 0 || dy !== 0) {
-      s.inspectedTarget = null;
+      if (isLocalHost) s.inspectedTarget = null;
       const len = Math.hypot(dx, dy);
       dx /= len;
       dy /= len;
@@ -533,7 +570,7 @@ Game.Entities = {
       if (!Game.World.isBlocked(p.wx, ny)) p.wy = ny;
     }
 
-    const isHandActive = s.selectedHotbarSlot === 0;
+    const isHandActive = activeSlot === 0;
 
     // 1. Steinbruch (Links): Baut automatisch Rohsteine ab, sobald der Igel vor dem Steinbruch steht
     if (p.wx < 155 && p.wy > 45) {
@@ -541,7 +578,7 @@ Game.Entities = {
         const qUpgs = q.upgrades || { speed: 0, amount: 0 };
         const spdFactor = Game.Economy.getSpeedFactor(qUpgs.speed || 0);
         const yieldAmt = 1 + (qUpgs.amount || 0);
-        q.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2) * spdFactor;
+        q.progress += dt * (0.45 + miningLvl * 0.2) * spdFactor;
         if (q.progress >= 1) {
           q.progress = 0;
           q.rawStored = Math.min(q.max, q.rawStored + yieldAmt);
@@ -565,7 +602,7 @@ Game.Entities = {
         const mUpgs = mState.upgrades || { speed: 0, amount: 0 };
         const spdFactor = Game.Economy.getSpeedFactor(mUpgs.speed || 0);
         const yieldAmt = 1 + (mUpgs.amount || 0);
-        mState.progress += dt * (0.4 + s.upgrades.mining.lvl * 0.18) * spdFactor;
+        mState.progress += dt * (0.4 + miningLvl * 0.18) * spdFactor;
         if (mState.progress >= 1) {
           mState.progress = 0;
           mState.stored = Math.min(mState.max, mState.stored + yieldAmt);
@@ -597,7 +634,7 @@ Game.Entities = {
       if (activeCrusher.oreQueue.length > 0 && activeCrusher.dustStored.length < activeCrusher.max) {
         const mat = activeCrusher.oreQueue[0];
         const def = Game.Config.MINES[mat];
-        activeCrusher.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2) * spdFactor;
+        activeCrusher.progress += dt * (0.45 + miningLvl * 0.2) * spdFactor;
         if (activeCrusher.progress >= 1) {
           activeCrusher.progress = 0;
           const count = Math.min(batchCap, activeCrusher.oreQueue.length, activeCrusher.max - activeCrusher.dustStored.length);
@@ -639,7 +676,7 @@ Game.Entities = {
       if (activeRefiner.stoneInput > 0 && activeRefiner.dustQueue.length > 0 && activeRefiner.refinedStored.length < activeRefiner.max) {
         const mat = activeRefiner.dustQueue[0];
         const def = Game.Config.MINES[mat];
-        activeRefiner.progress += dt * (0.45 + s.upgrades.mining.lvl * 0.2) * spdFactor;
+        activeRefiner.progress += dt * (0.45 + miningLvl * 0.2) * spdFactor;
         if (activeRefiner.progress >= 1) {
           activeRefiner.progress = 0;
           const count = Math.min(batchCap, activeRefiner.stoneInput, activeRefiner.dustQueue.length, activeRefiner.max - activeRefiner.refinedStored.length);
@@ -677,7 +714,7 @@ Game.Entities = {
       }
 
       if (activeMason.rawInput > 0 && activeMason.cutStored < activeMason.max) {
-        activeMason.progress += dt * (0.5 + s.upgrades.mining.lvl * 0.2) * spdFactor;
+        activeMason.progress += dt * (0.5 + miningLvl * 0.2) * spdFactor;
         if (activeMason.progress >= 1) {
           activeMason.progress = 0;
           const batch = Math.min(batchCap, activeMason.rawInput, activeMason.max - activeMason.cutStored);

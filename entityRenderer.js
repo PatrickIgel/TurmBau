@@ -434,7 +434,11 @@ Game.EntityRenderer = {
     }
     const p = s.player;
     if (p.wx >= visBounds.minWx && p.wx <= visBounds.maxWx && p.wy >= visBounds.minWy && p.wy <= visBounds.maxWy) {
-      visibleActors.push({ ...p, isPlayer: true });
+      visibleActors.push({ ...p, isPlayer: true, playerTag: s.player2 && s.player2.active ? 'P1' : '' });
+    }
+    const p2 = s.player2;
+    if (p2 && p2.active && p2.wx >= visBounds.minWx && p2.wx <= visBounds.maxWx && p2.wy >= visBounds.minWy && p2.wy <= visBounds.maxWy) {
+      visibleActors.push({ ...p2, isPlayer: true, playerTag: 'P2' });
     }
     visibleActors.sort((a, b) => a.wy - b.wy);
 
@@ -442,6 +446,16 @@ Game.EntityRenderer = {
       const a = visibleActors[i];
       const wz = ER.getActorZ(a.wx, a.wy);
       ER.drawHedgehog(ctx, a.wx, a.wy, wz, a.dir || 1, a.carryItems || [], !!a.isPlayer, lowDetail, a.color || 'brown');
+      if (a.playerTag && !lowDetail) {
+        const tagPos = toScreen(a.wx, a.wy, wz + 34 + (a.carryItems ? a.carryItems.length * 13 : 0));
+        ctx.font = 'bold 10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0d0f12';
+        ctx.fillText(a.playerTag, tagPos.x + 1, tagPos.y + 1);
+        ctx.fillStyle = a.playerTag === 'P1' ? '#ffd54f' : '#4dd0e1';
+        ctx.fillText(a.playerTag, tagPos.x, tagPos.y);
+        ctx.textAlign = 'start';
+      }
     }
 
     for (let i = 0; i < s.particles.length; i++) {

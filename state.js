@@ -114,6 +114,23 @@ Game.State = {
       },
       grid: this.createInitialGrid(),
       player: { wx: 165, wy: 285, dir: 1, color: 'brown', carryItems: [], placeProgress: 0, placeTargetIdx: -1 },
+      player2: {
+        active: false,
+        wx: 195,
+        wy: 285,
+        dir: 1,
+        color: 'blue',
+        carryItems: [],
+        placeProgress: 0,
+        placeTargetIdx: -1,
+        selectedHotbarSlot: 0,
+        hotbarSlots: ['PATH', null, null],
+        upgrades: {
+          speed:  { name: 'IGEL-TEMPO', lvl: 1, cost: 6,  mult: 1.5 },
+          carry:  { name: 'STACHELN',   lvl: 1, cost: 10, mult: 1.8 },
+          mining: { name: 'WERKZEUG',   lvl: 1, cost: 8,  mult: 1.5 }
+        }
+      },
       helperHireCost: Game.Config.HELPER_HIRE_BASE_COST,
       nextHelperId: 1,
       netMode: 'local',

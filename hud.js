@@ -95,7 +95,7 @@ Game.HUD = {
       rotBtn.className = 'shop-buy-btn';
       rotBtn.style.marginTop = '6px';
       rotBtn.textContent = 'STATION UM 90° DREHEN';
-      rotBtn.onclick = () => Game.Economy.rotateStation(target.ref);
+      rotBtn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'rotateStation', kind: target.kind, id: target.ref.id }) : Game.Economy.rotateStation(target.ref);
       portBox.appendChild(rotBtn);
       body.appendChild(portBox);
     }
@@ -144,7 +144,7 @@ Game.HUD = {
           const btn = document.createElement('button');
           btn.className = `junction-port-btn ${meta.cls}`;
           btn.innerHTML = `<span>${d.name}</span><strong>${meta.text}</strong>`;
-          btn.onclick = () => Game.Economy.cycleJunctionPort(cv, d.key);
+          btn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'cycleJunctionPort', id: cv.id, dir: d.key }) : Game.Economy.cycleJunctionPort(cv, d.key);
           portGrid.appendChild(btn);
         }
         portPanel.appendChild(portGrid);
@@ -180,7 +180,7 @@ Game.HUD = {
               modeBtn.textContent = fObj.mode === 'BLOCK'
                 ? 'MODUS: AUSGEWÄHLTE NICHT (REST DURCH)'
                 : (fObj.items.length === 0 ? 'MODUS: ALLE ROHSTOFFE' : 'MODUS: NUR AUSGEWÄHLTE LENKEN');
-              modeBtn.onclick = () => Game.Economy.toggleSorterFilterMode(cv, d.key);
+              modeBtn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'toggleSorterFilterMode', id: cv.id, dir: d.key }) : Game.Economy.toggleSorterFilterMode(cv, d.key);
               head.appendChild(modeBtn);
               row.appendChild(head);
 
@@ -191,7 +191,7 @@ Game.HUD = {
                 const chip = document.createElement('button');
                 chip.className = `sorter-mat-chip ${active ? 'active' : ''} ${fObj.mode === 'BLOCK' ? 'block-mode' : ''}`;
                 chip.innerHTML = `<span class="swatch-dot" style="background:${mat.color}"></span>${mat.label}`;
-                chip.onclick = () => Game.Economy.toggleSorterFilterMaterial(cv, d.key, mat.key);
+                chip.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'toggleSorterFilterMaterial', id: cv.id, dir: d.key, mat: mat.key }) : Game.Economy.toggleSorterFilterMaterial(cv, d.key, mat.key);
                 matChips.appendChild(chip);
               }
               row.appendChild(matChips);
@@ -240,7 +240,7 @@ Game.HUD = {
         evoBtn.dataset.bldgUpgCost = stageCost;
         evoBtn.disabled = s.money < stageCost;
         evoBtn.textContent = `AUSBAUEN (${stageCost} EUR)`;
-        evoBtn.onclick = () => Game.Economy.upgradeHoistStage();
+        evoBtn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'upgradeHoistStage' }) : Game.Economy.upgradeHoistStage();
         evoCard.appendChild(evoBtn);
         body.appendChild(evoCard);
       }
@@ -286,7 +286,7 @@ Game.HUD = {
         btn.dataset.bldgUpgCost = cost;
         btn.disabled = s.money < cost;
         btn.textContent = `UPGRADE (${cost} EUR)`;
-        btn.onclick = () => Game.Economy.upgradeBuildingTarget(target, statKey);
+        btn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'upgradeBuildingTarget', kind: target.kind, id: target.ref && target.ref.id, key: target.key, statKey }) : Game.Economy.upgradeBuildingTarget(target, statKey);
       }
 
       card.appendChild(btn);
@@ -300,7 +300,7 @@ Game.HUD = {
       const pickupBtn = document.createElement('button');
       pickupBtn.className = 'pickup-belt-btn';
       pickupBtn.textContent = 'BAND AUS KETTE NEHMEN (INS INVENTAR — VERLIERT UPGRADES)';
-      pickupBtn.onclick = () => Game.World.pickupConveyorToInventory(target.ref);
+      pickupBtn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'pickupConveyor', id: target.ref.id }) : Game.World.pickupConveyorToInventory(target.ref);
       body.appendChild(pickupBtn);
     }
   },
@@ -356,10 +356,25 @@ Game.HUD = {
     this.renderHelperModal();
   },
 
+  getLocalActor() {
+    const s = Game.State.data;
+    return (s && s.netMode === 'client' && s.player2) ? s.player2 : s.player;
+  },
+
+  getLocalUpgrades() {
+    const s = Game.State.data;
+    return (s && s.netMode === 'client' && s.player2 && s.player2.upgrades) ? s.player2.upgrades : s.upgrades;
+  },
+
   selectHotbarSlot(slotIdx) {
     const s = Game.State.data;
     if (slotIdx < 0 || slotIdx >= Game.Config.HOTBAR_SLOTS) return;
-    s.selectedHotbarSlot = slotIdx;
+    if (s.netMode === 'client' && s.player2) {
+      s.player2.selectedHotbarSlot = slotIdx;
+      if (Game.Net) Game.Net.sendAction({ type: 'selectHotbarSlot', slot: slotIdx });
+    } else {
+      s.selectedHotbarSlot = slotIdx;
+    }
     this.renderHotbar();
   },
 
@@ -367,12 +382,15 @@ Game.HUD = {
     const box = document.getElementById('hotbarBox');
     if (!box) return;
     const s = Game.State.data;
-    Game.World.syncHotbarSlots();
+    const actor = this.getLocalActor();
+    const selSlot = s.netMode === 'client' ? (actor.selectedHotbarSlot || 0) : s.selectedHotbarSlot;
+    const slotsArr = s.netMode === 'client' ? (actor.hotbarSlots || ['PATH', null, null]) : s.hotbarSlots;
+    if (s.netMode !== 'client') Game.World.syncHotbarSlots();
     const dirArrow = { RIGHT: '→', DOWN: '↓', LEFT: '←', UP: '↑' }[s.buildDir || 'RIGHT'] || '→';
     box.innerHTML = '';
 
     for (let i = 0; i < Game.Config.HOTBAR_SLOTS; i++) {
-      const isSelected = s.selectedHotbarSlot === i;
+      const isSelected = selSlot === i;
       const slot = document.createElement('button');
       slot.onclick = () => this.selectHotbarSlot(i);
 
@@ -391,7 +409,7 @@ Game.HUD = {
         `;
       } else {
         // Plaetze 2-4: Nur belegt, wenn eine Sache gekauft wurde, sonst leer
-        const key = (Array.isArray(s.hotbarSlots) && s.hotbarSlots[i - 1]) || null;
+        const key = (Array.isArray(slotsArr) && slotsArr[i - 1]) || null;
         const count = key ? (s.inventory[key] || 0) : 0;
         const def = (key && count > 0) ? Game.Config.BUILD_ITEMS[key] : null;
 
@@ -459,7 +477,7 @@ Game.HUD = {
         btn.dataset.mineCost = def.unlockCost;
         btn.disabled = s.money < def.unlockCost;
         btn.textContent = `FREISCHALTEN (${def.unlockCost.toLocaleString('de-DE')} EUR)`;
-        btn.onclick = () => Game.Economy.unlockMine(key);
+        btn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'unlockMine', key }) : Game.Economy.unlockMine(key);
       }
 
       card.appendChild(btn);
@@ -525,7 +543,7 @@ Game.HUD = {
         btn.dataset.buildItemCost = cost;
         btn.disabled = s.money < cost;
         btn.textContent = `KAUFEN (${cost} EUR)`;
-        btn.onclick = () => Game.Economy.buyBuildItem(key);
+        btn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'buyBuildItem', key }) : Game.Economy.buyBuildItem(key);
       }
 
       card.appendChild(btn);
@@ -558,7 +576,7 @@ Game.HUD = {
       hireBtn.id = 'hireHelperActionBtn';
       hireBtn.disabled = s.money < s.helperHireCost;
       hireBtn.textContent = `HELFER EINSTELLEN (${s.helperHireCost} EUR)`;
-      hireBtn.onclick = () => Game.Economy.hireHelper();
+      hireBtn.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'hireHelper' }) : Game.Economy.hireHelper();
 
       card.appendChild(hireBtn);
       body.appendChild(card);
@@ -614,7 +632,7 @@ Game.HUD = {
           const rb = document.createElement('button');
           rb.className = 'role-btn' + (w.role === rKey ? ' active' : '');
           rb.textContent = rLabel;
-          rb.onclick = () => Game.Economy.setHelperRole(w.id, rKey);
+          rb.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'setHelperRole', id: w.id, role: rKey }) : Game.Economy.setHelperRole(w.id, rKey);
           roleGrid.appendChild(rb);
         }
         details.appendChild(roleGrid);
@@ -642,7 +660,7 @@ Game.HUD = {
           sb.dataset.statCost = st.cost;
           sb.disabled = s.money < st.cost;
           sb.innerHTML = `<span>${sd.label} (St. ${st.lvl})</span><span class="cost">${st.cost} EUR</span>`;
-          sb.onclick = () => Game.Economy.upgradeHelperStat(w.id, sd.key);
+          sb.onclick = () => s.netMode === 'client' ? Game.Net.sendAction({ type: 'upgradeHelperStat', id: w.id, statKey: sd.key }) : Game.Economy.upgradeHelperStat(w.id, sd.key);
           statGrid.appendChild(sb);
         }
         details.appendChild(statGrid);
@@ -658,14 +676,21 @@ Game.HUD = {
   renderUpgrades() {
     const box = document.getElementById('upgBox');
     const s = Game.State.data;
+    const upgSet = this.getLocalUpgrades();
     box.innerHTML = '';
 
-    for (const [k, u] of Object.entries(s.upgrades)) {
+    for (const [k, u] of Object.entries(upgSet)) {
       const b = document.createElement('button');
       b.className = 'upg-btn';
       b.disabled = s.money < u.cost;
       b.innerHTML = `${u.name} (St. ${u.lvl})<span>${u.cost} EUR</span>`;
-      b.onclick = () => Game.Economy.buyUpgrade(k);
+      b.onclick = () => {
+        if (s.netMode === 'client') {
+          Game.Net.sendAction({ type: 'buyPersonalUpgrade', key: k });
+        } else {
+          Game.Economy.buyUpgrade(k);
+        }
+      };
       box.appendChild(b);
     }
   },
@@ -750,10 +775,27 @@ Game.HUD = {
     document.getElementById('helperCountTxt').textContent = s.workers.length;
     document.getElementById('tabHelperCount').textContent = s.workers.length;
 
-    const upgs = Object.values(s.upgrades);
+    const localUpgs = this.getLocalUpgrades();
+    const upgs = Object.values(localUpgs);
     document.querySelectorAll('.upg-btn').forEach((b, i) => {
-      if (upgs[i]) b.disabled = s.money < upgs[i].cost;
+      if (upgs[i]) {
+        b.disabled = s.money < upgs[i].cost;
+        b.innerHTML = `${upgs[i].name} (St. ${upgs[i].lvl})<span>${upgs[i].cost} EUR</span>`;
+      }
     });
+
+    const mpRow = document.getElementById('mpStatusRow');
+    const mpTxt = document.getElementById('mpStatusTxt');
+    if (mpRow && mpTxt) {
+      if (s.netMode === 'host' || s.netMode === 'client') {
+        mpRow.classList.remove('hidden');
+        mpTxt.textContent = s.netMode === 'host'
+          ? `HOST (${s.roomCode || '----'})`
+          : `GAST (${s.roomCode || '----'})`;
+      } else {
+        mpRow.classList.add('hidden');
+      }
+    }
 
     // Upgraden-Button unten rechts aktualisieren, sobald auf ein Gebaeude/Kiste/Band geschaut wird
     const upgradeBtn = document.getElementById('upgradeBtn');
@@ -793,16 +835,19 @@ Game.HUD = {
 
     const placeBtn = document.getElementById('placeBtn');
     if (placeBtn) {
-      const isHand = s.selectedHotbarSlot === 0;
-      const hasBlock = isHand && s.player.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
-      const canPlaceBlock = hasBlock && Boolean(Game.World.getTargetTowerSlot(s.player.wx, s.player.wy));
-      const preview = Game.World.getBuildPreview(s.player.wx, s.player.wy);
+      const actor = this.getLocalActor();
+      const localUpgs = this.getLocalUpgrades();
+      const selSlot = s.netMode === 'client' ? (actor.selectedHotbarSlot || 0) : s.selectedHotbarSlot;
+      const isHand = selSlot === 0;
+      const hasBlock = isHand && actor.carryItems.some(it => it.kind === 'PLACEABLE_BLOCK' || it.kind === 'RAW');
+      const canPlaceBlock = hasBlock && Boolean(Game.World.getTargetTowerSlot(actor.wx, actor.wy));
+      const preview = Game.World.getBuildPreview(actor.wx, actor.wy);
       const canPlaceBuild = Boolean(preview && preview.valid);
 
-      const maxCarry = (s.upgrades && s.upgrades.carry) ? s.upgrades.carry.lvl : 1;
-      const nearCrate = isHand ? Game.World.getNearbyCrate(s.player.wx, s.player.wy) : null;
-      const canDepositCrate = Boolean(nearCrate && s.player.carryItems.length > 0 && nearCrate.items.length < nearCrate.capacity);
-      const canWithdrawCrate = Boolean(nearCrate && s.player.carryItems.length < maxCarry && nearCrate.items.length > 0);
+      const maxCarry = (localUpgs && localUpgs.carry) ? localUpgs.carry.lvl : 1;
+      const nearCrate = isHand ? Game.World.getNearbyCrate(actor.wx, actor.wy) : null;
+      const canDepositCrate = Boolean(nearCrate && actor.carryItems.length > 0 && nearCrate.items.length < nearCrate.capacity);
+      const canWithdrawCrate = Boolean(nearCrate && actor.carryItems.length < maxCarry && nearCrate.items.length > 0);
       const canInteractCrate = canDepositCrate || canWithdrawCrate;
 
       const canPlace = canPlaceBlock || canPlaceBuild || canInteractCrate;

@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>Hedgehog Tower Builder</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -94,6 +95,7 @@
 
     <!-- Rechts: Status-Anzeige (Geld, Etage, Schicht & Stationen) -->
     <div class="panel hud-right" id="statusPanel">
+      <div class="stat-row mp-row hidden" id="mpStatusRow"><span>KOOP</span><strong id="mpStatusTxt">HOST</strong></div>
       <div class="stat-row money-row"><span>GELD</span><strong id="moneyTxt">0 EUR</strong></div>
       <div class="stat-row income-row"><span>Ø EINKOMMEN</span><strong id="incomeTxt">0 EUR/Min</strong></div>
       <div class="stat-divider"></div>
@@ -221,6 +223,7 @@
         'entityRenderer.js',
         'input.js',
         'hud.js',
+        'net.js',
         'main.js',
         'startMenu.js'
       ];
