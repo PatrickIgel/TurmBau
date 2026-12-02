@@ -454,7 +454,7 @@ Game.Net = {
       this.layoutRev++;
       s._convRev = (s._convRev || 0) + 1;
     }
-    const gridSum = s.grid ? s.grid.reduce((acc, row) => acc + row.reduce((a, v) => a + v, 0), 0) : 0;
+    const gridSum = s.grid ? s.grid.reduce((acc, row) => acc + row.reduce((a, v) => a + (v === 'PATH' ? 1 : 0), 0), 0) : 0;
     if (this._lastGridSum !== gridSum) {
       this._lastGridSum = gridSum;
       this.gridRev++;

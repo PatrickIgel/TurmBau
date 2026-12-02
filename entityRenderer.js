@@ -205,6 +205,192 @@ Game.EntityRenderer = {
     ctx.lineTo(-0.2, -27.2);
     ctx.lineTo(2.2, -22.6);
     ctx.lineTo(6.6, -24.8);
+    ctx.lineTo(7.5, -27.5);
+    ctx.lineTo(-18.0, -27.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.lineWidth = 1.9;
+    ctx.strokeStyle = outline;
+    drawOuterSpikes();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.quillMid;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-10.0, -6.5);
+    ctx.lineTo(-12.6, -8.8);
+    ctx.lineTo(-9.6, -11.2);
+    ctx.lineTo(-11.8, -14.2);
+    ctx.lineTo(-8.2, -15.2);
+    ctx.lineTo(-8.6, -18.8);
+    ctx.lineTo(-4.8, -17.8);
+    ctx.lineTo(-3.6, -21.0);
+    ctx.lineTo(-0.4, -18.8);
+    ctx.lineTo(2.2, -19.6);
+    ctx.lineTo(2.8, -16.0);
+    ctx.quadraticCurveTo(0.5, -8.0, -10.0, -6.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const drawFace = () => {
+      ctx.beginPath();
+      ctx.moveTo(2.6, -18.2);
+      ctx.quadraticCurveTo(9.2, -18.0, 11.8, -13.2);
+      ctx.quadraticCurveTo(14.8, -11.6, 16.2, -9.8);
+      ctx.quadraticCurveTo(15.4, -5.2, 10.2, -3.6);
+      ctx.quadraticCurveTo(3.5, -2.8, -0.8, -5.2);
+      ctx.quadraticCurveTo(-2.5, -11.5, 2.6, -18.2);
+      ctx.closePath();
+    };
+
+    ctx.fillStyle = pal.faceMain;
+    drawFace();
+    ctx.fill();
+
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = pal.faceShade;
+    ctx.fillRect(-3, -5.8, 20, 4);
+    ctx.restore();
+
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = outline;
+    drawFace();
+    ctx.stroke();
+
+    ctx.lineWidth = 1.3;
+    ctx.fillStyle = pal.pinA;
+    ctx.beginPath();
+    ctx.roundRect(1.8, -19.6, 3.2, 2.2, 1.0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.pinB;
+    ctx.beginPath();
+    ctx.roundRect(4.6, -19.0, 3.2, 2.2, 1.0);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pal.faceMain;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(1.2, -14.5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = pal.earInner;
+    ctx.beginPath();
+    ctx.arc(1.4, -14.5, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = outline;
+    ctx.beginPath();
+    ctx.ellipse(8.2, -12.2, 1.8, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(8.7, -13.0, 0.75, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(9.8, -8.3, 2.4, 0.12 * Math.PI, 0.78 * Math.PI);
+    ctx.stroke();
+
+    ctx.fillStyle = outline;
+    ctx.beginPath();
+    ctx.arc(16.2, -9.8, 1.9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.beginPath();
+    ctx.arc(15.7, -10.3, 0.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    const sprite = { canvas: c, w, h, ox, oy };
+    this._spriteCache[key] = sprite;
+    return sprite;
+  },
+
+  drawHedgehog(ctx, wx, wy, wz, dir, carryItems, isPlayer, lowDetail = false, colorKey = 'brown') {
+    const { toScreen, drawBox } = Game.Projection;
+    const s = toScreen(wx, wy, wz);
+    const faceDir = dir < 0 ? -1 : 1;
+
+    // Dezente Laufbewegung anhand der Weltposition
+    const walkPhase = wx * 0.18 + wy * 0.18;
+    const step = Math.sin(walkPhase) * 2.0;
+    const bob = Math.abs(Math.cos(walkPhase)) * 0.9;
+
+    // Farbpalette: Hauptcharakter im warmen Cartoon-Stil, Helfer klar unterscheidbar
+    const pal = isPlayer
+      ? Game.EntityRenderer.getPlayerPalette(colorKey)
+      : {
+          quillDark: '#263238',
+          quillMain: '#37474f',
+          quillMid: '#546e7a',
+          quillTip: '#cfd8dc',
+          faceMain: '#f5dec2',
+          faceShade: '#dfc09a',
+          earInner: '#d4a38a',
+          pinA: '#20b8f9',
+          pinB: '#facc15'
+        };
+
+    const outline = '#0d0f12';
+
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // Weicher Bodenschatten exakt auf der Standflaeche
+    ctx.fillStyle = 'rgba(13, 15, 18, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3.5, 15, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Leichte Skalierung fuer gestochen scharfe Details bei kompakten Proportionen
+    ctx.scale(faceDir * 1.12, 1.12);
+    ctx.translate(0, -bob);
+
+    if (lowDetail) {
+      // Vereinfachtes LOD-Modell beim Rauszoomen (spart Clip-Pfade & Feindetails)
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = outline;
+
+      // Pfoetchen
+      ctx.fillStyle = pal.faceMain;
+      ctx.fillRect(-6.0 - step, -3.2, 4.2, 4.0);
+      ctx.fillRect(2.0 + step, -3.2, 4.2, 4.0);
+
+      // Vereinfachte Stachelkuppel
+      ctx.fillStyle = pal.quillMain;
+      ctx.beginPath();
+      ctx.arc(-2.0, -13.0, 12.2, Math.PI * 0.85, Math.PI * 2.15);
+      ctx.lineTo(10.5, -3.5);
+      ctx.lineTo(-11.5, -3.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Gesicht & Stupsschnauze
+      ctx.fillStyle = pal.faceMain;
+      ctx.beginPath();
+      ctx.ellipse(6.5, -10.5, 9.2, 6.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Auge & Stupsnase
+      ctx.fillStyle = outline;
+      ctx.beginPath();
+      ctx.arc(8.5, -12.0, 1.8, 0, Math.PI * 2);
+      ctx.arc(15.6, -9.8, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
     } else {
       // 1. Kleine, animierte Pfoetchen unter dem Bauch
       ctx.lineWidth = 1.7;
@@ -225,185 +411,6 @@ Game.EntityRenderer = {
       // 2. Gecachter Vektor-Sprite des Igel-Koerpers (spart Clip-Pfade & Polygone pro Frame)
       const sprite = Game.EntityRenderer.getHedgehogSprite(isPlayer, colorKey);
       ctx.drawImage(sprite.canvas, -sprite.ox, -sprite.oy, sprite.w, sprite.h);
-
-      ctx.restore();
-    }restore();
-    } else {
-      // 1. Kleine, niedliche Pfoetchen unter dem Bauch
-      ctx.lineWidth = 1.7;
-      ctx.strokeStyle = outline;
-
-      ctx.fillStyle = pal.faceShade;
-      ctx.beginPath();
-      ctx.roundRect(-6.5 - step, -3.2, 4.6, 4.6, 2.0);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = pal.faceMain;
-      ctx.beginPath();
-      ctx.roundRect(2.0 + step, -3.2, 4.6, 4.6, 2.0);
-      ctx.fill();
-      ctx.stroke();
-
-      // 2. Kompakter, runder Igel-Koerper & Stachelkuppel
-      const drawOuterSpikes = () => {
-        ctx.beginPath();
-        ctx.moveTo(-11.5, -3.2);
-        ctx.lineTo(-15.5, -5.5);
-        ctx.lineTo(-12.2, -8.2);
-        ctx.lineTo(-16.5, -11.2);
-        ctx.lineTo(-12.4, -13.6);
-        ctx.lineTo(-15.6, -17.4);
-        ctx.lineTo(-11.0, -18.4);
-        ctx.lineTo(-12.4, -22.8);
-        ctx.lineTo(-7.6, -21.8);
-        ctx.lineTo(-7.0, -26.2);
-        ctx.lineTo(-2.6, -23.6);
-        ctx.lineTo(-0.2, -26.8);
-        ctx.lineTo(2.8, -23.2);
-        ctx.lineTo(6.2, -24.4);
-        ctx.lineTo(6.8, -20.2);
-        ctx.quadraticCurveTo(10.5, -18.5, 12.2, -13.5);
-        ctx.quadraticCurveTo(15.2, -11.8, 16.4, -9.8);
-        ctx.quadraticCurveTo(15.6, -5.2, 10.5, -3.6);
-        ctx.quadraticCurveTo(2.0, -2.6, -11.5, -3.2);
-        ctx.closePath();
-      };
-
-      ctx.fillStyle = pal.quillMain;
-      drawOuterSpikes();
-      ctx.fill();
-
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = pal.quillDark;
-      ctx.fillRect(-18, -11, 26, 10);
-
-      ctx.fillStyle = pal.quillTip;
-      ctx.beginPath();
-      ctx.moveTo(-16.5, -5.5);
-      ctx.lineTo(-13.5, -6.5);
-      ctx.lineTo(-17.2, -11.2);
-      ctx.lineTo(-13.6, -12.2);
-      ctx.lineTo(-16.4, -17.6);
-      ctx.lineTo(-12.2, -17.2);
-      ctx.lineTo(-13.0, -23.2);
-      ctx.lineTo(-8.8, -21.0);
-      ctx.lineTo(-7.4, -26.8);
-      ctx.lineTo(-3.8, -23.0);
-      ctx.lineTo(-0.2, -27.2);
-      ctx.lineTo(2.2, -22.6);
-      ctx.lineTo(6.6, -24.8);
-      ctx.lineTo(7.5, -27.5);
-      ctx.lineTo(-18.0, -27.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
-      ctx.lineWidth = 1.9;
-      ctx.strokeStyle = outline;
-      drawOuterSpikes();
-      ctx.stroke();
-
-      // 3. Innere zweite Stachelreihe
-      ctx.fillStyle = pal.quillMid;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-10.0, -6.5);
-      ctx.lineTo(-12.6, -8.8);
-      ctx.lineTo(-9.6, -11.2);
-      ctx.lineTo(-11.8, -14.2);
-      ctx.lineTo(-8.2, -15.2);
-      ctx.lineTo(-8.6, -18.8);
-      ctx.lineTo(-4.8, -17.8);
-      ctx.lineTo(-3.6, -21.0);
-      ctx.lineTo(-0.4, -18.8);
-      ctx.lineTo(2.2, -19.6);
-      ctx.lineTo(2.8, -16.0);
-      ctx.quadraticCurveTo(0.5, -8.0, -10.0, -6.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // 4. Rundes Gesicht & Stupsschnauze
-      const drawFace = () => {
-        ctx.beginPath();
-        ctx.moveTo(2.6, -18.2);
-        ctx.quadraticCurveTo(9.2, -18.0, 11.8, -13.2);
-        ctx.quadraticCurveTo(14.8, -11.6, 16.2, -9.8);
-        ctx.quadraticCurveTo(15.4, -5.2, 10.2, -3.6);
-        ctx.quadraticCurveTo(3.5, -2.8, -0.8, -5.2);
-        ctx.quadraticCurveTo(-2.5, -11.5, 2.6, -18.2);
-        ctx.closePath();
-      };
-
-      ctx.fillStyle = pal.faceMain;
-      drawFace();
-      ctx.fill();
-
-      ctx.save();
-      ctx.clip();
-      ctx.fillStyle = pal.faceShade;
-      ctx.fillRect(-3, -5.8, 20, 4);
-      ctx.restore();
-
-      ctx.lineWidth = 1.8;
-      ctx.strokeStyle = outline;
-      drawFace();
-      ctx.stroke();
-
-      // 5. Zwei kleine Farb-Spangen oben am Stirnansatz
-      ctx.lineWidth = 1.3;
-      ctx.fillStyle = pal.pinA;
-      ctx.beginPath();
-      ctx.roundRect(1.8, -19.6, 3.2, 2.2, 1.0);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = pal.pinB;
-      ctx.beginPath();
-      ctx.roundRect(4.6, -19.0, 3.2, 2.2, 1.0);
-      ctx.fill();
-      ctx.stroke();
-
-      // 6. Kleines rundes Oehrchen am Hinterkopf
-      ctx.fillStyle = pal.faceMain;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(1.2, -14.5, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = pal.earInner;
-      ctx.beginPath();
-      ctx.arc(1.4, -14.5, 1.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 7. Auge mit Glanzpunkt
-      ctx.fillStyle = outline;
-      ctx.beginPath();
-      ctx.ellipse(8.2, -12.2, 1.8, 2.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(8.7, -13.0, 0.75, 0, Math.PI * 2);
-      ctx.fill();
-
-      // 8. Froehliches Laecheln
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(9.8, -8.3, 2.4, 0.12 * Math.PI, 0.78 * Math.PI);
-      ctx.stroke();
-
-      // 9. Kleine schwarze Stupsnase
-      ctx.fillStyle = outline;
-      ctx.beginPath();
-      ctx.arc(16.2, -9.8, 1.9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.beginPath();
-      ctx.arc(15.7, -10.3, 0.6, 0, Math.PI * 2);
-      ctx.fill();
 
       ctx.restore();
     }
