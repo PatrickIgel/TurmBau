@@ -32,7 +32,7 @@ Game.State = {
   createDefaultState() {
     return {
       version: 15,
-      money: 1000000,
+      money: 10000,
       floor: 1,
       placedInFloor: 0,
       totalBlocksPlaced: 0,
